@@ -1,0 +1,6 @@
+{
+  "name": "ABIDE Worship",
+  "description": "Offline-first church worship lyrics, projection slides, setlist builder, and chord transposer with cloud synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

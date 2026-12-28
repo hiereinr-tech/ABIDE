@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ABIDE Worship</title>
+    <meta name="description" content="Offline-first church worship lyrics, projection slides, setlist builder, and chord transposer with cloud synchronization." />
+    <meta property="og:title" content="ABIDE Worship" />
+    <meta property="og:site_name" content="ABIDE Worship" />
+    <meta property="og:description" content="Offline-first church worship lyrics, projection slides, setlist builder, and chord transposer with cloud synchronization." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Prevent flash of wrong theme before scripts load -->
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('sanctuary_ui_theme');
+          if (theme === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- PWA & Mobile Icons -->
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ABIDE Worship" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Google Fonts for Worship Projection & Clean UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell"></div>
+
+    <!-- Pure JavaScript Modules (Zero Frameworks) -->
+    <script src="/js/transposer.js"></script>
+    <script src="/js/songs-data.js"></script>
+    <script src="/js/slide-builder.js"></script>
+    <script src="/js/pdf-export.js"></script>
+    <script src="/js/qr-lib.js"></script>
+    <script src="/js/qr.js"></script>
+    <script src="/js/storage.js"></script>
+    <script src="/js/app.js"></script>
+  </body>
+</html>
