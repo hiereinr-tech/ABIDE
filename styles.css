@@ -1633,6 +1633,428 @@ html.light .theme-toggle-btn {
   background: #000000 !important;
 }
 
+.live-play-btn {
+  position: relative;
+  z-index: 3;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0.5px rgba(255, 255, 255, 0.4);
+}
+
+.casting-box-inner {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.casting-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.casting-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+}
+
+.casting-status-pill.is-not-casting {
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.casting-status-pill.is-not-casting .casting-dot {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+.casting-tv-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.casting-tv-link:hover {
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+}
+
+/* Fullscreen On-Screen Stage Display (PowerPoint Slide Show Mode) */
+@keyframes pptFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pptSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pptSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ppt-anim-fade {
+  animation: pptFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ppt-anim-next {
+  animation: pptSlideNext 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ppt-anim-prev {
+  animation: pptSlidePrev 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stage-presenter-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: row;
+  background: var(--bg-page);
+  background-image: var(--bg-ambient);
+  overflow: hidden;
+}
+
+.stage-left-pane {
+  flex: 1 1 60%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 20px;
+  background: rgba(2, 6, 23, 0.42);
+  border-right: 1px solid var(--border);
+}
+
+.stage-display-canvas {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 110px);
+  border-radius: 16px;
+  border: 2px solid var(--indigo-500);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 4vw, 52px);
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+}
+
+.stage-display-canvas.is-blank {
+  background: #000000 !important;
+  border-color: var(--red-500);
+}
+
+.stage-display-canvas.is-white {
+  background: #ffffff !important;
+  border-color: #cbd5e1;
+}
+
+.stage-display-canvas.is-blank .proj-layer-image,
+.stage-display-canvas.is-blank .proj-layer-overlay,
+.stage-display-canvas.is-white .proj-layer-image,
+.stage-display-canvas.is-white .proj-layer-overlay {
+  opacity: 0;
+}
+
+.stage-presenter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.stage-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stage-deck-pane {
+  flex: 0 0 38%;
+  max-width: 480px;
+  min-width: 300px;
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--bg-surface-strong);
+  backdrop-filter: var(--glass-blur-heavy);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+}
+
+.stage-deck-pane .slides-grid {
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+/* Pure Fullscreen Audience Mode (toggled with Full Screen button or [F]) */
+.stage-presenter-root.is-fullscreen-only .stage-left-pane {
+  flex: 1 1 100%;
+  padding: 0;
+  border-right: none;
+  background: #000000;
+}
+
+.stage-presenter-root.is-fullscreen-only .stage-display-canvas {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  border: none;
+  padding: clamp(28px, 6vw, 72px);
+}
+
+.stage-presenter-root.is-fullscreen-only .stage-presenter-bar,
+.stage-presenter-root.is-fullscreen-only .stage-deck-pane {
+  display: none;
+}
+
+.stage-presenter-root:not(.is-fullscreen-only) .stage-hud {
+  display: none;
+}
+
+.stage-presenter-root.is-fullscreen-only.is-idle .stage-display-canvas {
+  cursor: none;
+}
+
+.stage-presenter-root.is-fullscreen-only.is-idle .stage-hud {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+@media (max-width: 1024px) {
+  .stage-presenter-root {
+    flex-direction: column;
+  }
+  .stage-left-pane {
+    flex: 0 0 auto;
+    padding: 10px 12px;
+    gap: 8px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .stage-display-canvas {
+    max-height: 36dvh;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .stage-presenter-bar {
+    padding: 6px 8px;
+  }
+  .stage-deck-pane {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+    height: auto;
+    padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .stage-deck-pane .slides-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.stage-hud {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  opacity: 0.92;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  cursor: default;
+  max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+}
+
+.stage-display-overlay.is-idle .stage-hud {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+.stage-hud-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stage-hud-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.stage-hud-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.stage-hud-btn.active {
+  background: var(--indigo-600);
+  color: #ffffff;
+}
+
+.stage-hud-count {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.stage-hud-count:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.stage-quick-strip {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 95;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.stage-quick-card {
+  flex: 0 0 170px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stage-quick-card:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.stage-quick-card.current {
+  border-color: var(--indigo-500);
+  background: rgba(99, 102, 241, 0.34);
+}
+
+.stage-quick-meta {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.65);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.stage-quick-text {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.92);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
 .proj-layer-image,
 .proj-layer-overlay {
   position: absolute;
@@ -1922,6 +2344,7 @@ html.light .theme-toggle-btn {
 
 /* Dedicated Standalone Projector Window */
 .projector-fullscreen {
+  container-type: inline-size;
   position: relative;
   width: 100vw;
   height: 100vh;
@@ -1929,13 +2352,33 @@ html.light .theme-toggle-btn {
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-  padding: 48px 64px;
+  padding: clamp(28px, 6vw, 72px);
   user-select: none;
 }
 
 .projector-fullscreen.is-blank {
   background: #000000 !important;
   cursor: none;
+}
+
+.projector-fullscreen.is-white {
+  background: #ffffff !important;
+}
+
+.projector-fullscreen.is-blank .proj-layer-image,
+.projector-fullscreen.is-blank .proj-layer-overlay,
+.projector-fullscreen.is-white .proj-layer-image,
+.projector-fullscreen.is-white .proj-layer-overlay {
+  opacity: 0;
+}
+
+.projector-fullscreen.is-idle {
+  cursor: none;
+}
+
+.projector-fullscreen.is-idle .projector-fs-btn {
+  opacity: 0 !important;
+  pointer-events: none;
 }
 
 .projector-fs-btn {

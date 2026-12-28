@@ -9,8 +9,24 @@
   var Exporter = window.SanctuaryExport;
   var QR = window.SanctuaryQR;
 
+  var LIVE_PROJ_STORAGE_KEY = 'abide_live_projection_v1';
+
   function getWebsiteShareUrl() {
     return window.location.origin + window.location.pathname;
+  }
+
+  function getAudienceScreenHref(deviceIdOverride) {
+    var did = deviceIdOverride || (typeof state !== 'undefined' && state.deviceId ? state.deviceId : '');
+    var room = did ? '&live=' + encodeURIComponent(did) : '';
+    return './?projector=1' + room;
+  }
+
+  function getAudienceScreenShareUrl(deviceIdOverride) {
+    try {
+      return new URL(getAudienceScreenHref(deviceIdOverride), window.location.href).href;
+    } catch (e) {
+      return getWebsiteShareUrl() + '?projector=1';
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -102,9 +118,11 @@
     bookOpen: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
     maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
+    minimize: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
     smartphone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     qrCode: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+    grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
     trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   };
 
@@ -149,10 +167,10 @@
   var TEXT_SWATCHES = ['#ffffff', '#fef3c7', '#e0f2fe', '#0f172a', '#1e293b'];
 
   /* --------------------------------------------------------------------------
-     Check Dedicated Projector Window Mode (?projector=true)
+     Check Dedicated Audience / Projector Window Mode (?projector=1 or ?projector=true)
      -------------------------------------------------------------------------- */
   var params = new URLSearchParams(window.location.search);
-  var isProjectorWindow = params.get('projector') === 'true';
+  var isProjectorWindow = params.get('projector') === 'true' || params.get('projector') === '1';
 
   if (isProjectorWindow) {
     bootProjectorWindow();
@@ -160,24 +178,42 @@
   }
 
   function bootProjectorWindow() {
+    var liveRoomId = params.get('live') || '';
     var projState = {
+      isCasting: true,
       currentSlide: null,
       settings: Storage.getPresentationSettings(),
       isBlank: false,
+      isWhite: false,
       isCleared: false,
+      slideDir: 'fade',
+      bgFetchedKey: '',
+      cachedBgDataUrl: null,
     };
+    var projIdleTimer = null;
 
-    function renderProjector() {
-      var app = document.getElementById('app');
-      if (!app) return;
+    function pokeProjectorHud() {
+      var root = document.getElementById('projectorFullscreen');
+      if (!root) return;
+      root.classList.remove('is-idle');
+      if (projIdleTimer) clearTimeout(projIdleTimer);
+      projIdleTimer = setTimeout(function () {
+        var r = document.getElementById('projectorFullscreen');
+        if (r) r.classList.add('is-idle');
+      }, 2200);
+    }
+
+    function toggleAudienceBrowserFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function () {});
+      } else {
+        document.exitFullscreen && document.exitFullscreen().catch(function () {});
+      }
+    }
+
+    function buildProjectorSlideInnerHtml(bg) {
       var s = projState.settings || Storage.DEFAULT_PRESENTATION_SETTINGS;
-      var bg = Slides.getPresentationBackgroundStyles(s);
-      var fontFamily =
-        s.fontFamily === 'serif'
-          ? 'var(--font-serif)'
-          : s.fontFamily === 'display'
-          ? 'var(--font-sans)'
-          : 'var(--font-sans)';
+      var fontFamily = s.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
       var fontWeight = s.fontFamily === 'display' ? 800 : 600;
       var lineHeight = s.lineSpacing === 'tight' ? 1.15 : s.lineSpacing === 'relaxed' ? 1.55 : 1.32;
       var alignCls =
@@ -187,86 +223,183 @@
           ? 'proj-align-right'
           : 'proj-align-center';
       var shadowCls = s.textShadow ? 'text-shadow-projector' : '';
-      var isBlack = projState.isBlank;
+      var animCls =
+        projState.slideDir === 'next'
+          ? 'ppt-anim-next'
+          : projState.slideDir === 'prev'
+          ? 'ppt-anim-prev'
+          : 'ppt-anim-fade';
 
-      var html =
-        '<div class="projector-fullscreen ' + (isBlack ? 'is-blank' : '') + '" style="' + (isBlack ? 'background:#000000;' : bg.background) + '">';
-
-      if (!isBlack && bg.imageStyle) {
-        html += '<div class="proj-layer-image" style="' + bg.imageStyle + '"></div>';
+      if (projState.isBlank || projState.isWhite || projState.isCleared) {
+        return '';
       }
-      if (!isBlack && bg.overlayStyle) {
-        html += '<div class="proj-layer-overlay" style="' + bg.overlayStyle + '"></div>';
-      }
 
-      html +=
-        '<button type="button" class="projector-fs-btn" id="projFsBtn" title="Toggle Fullscreen">' +
-        icon('maximize', 'icon-lg') +
-        '</button>';
-
-      if (!isBlack && !projState.isCleared && projState.currentSlide) {
+      if (projState.isCasting && projState.currentSlide) {
         var slide = projState.currentSlide;
         var projFontSize = slide.isTitleSlide
           ? Math.round(Number(s.fontSize || 48) * 1.25)
           : Number(s.fontSize || 48);
         var projFontWeight = slide.isTitleSlide ? 800 : fontWeight;
-        html += '<div class="proj-content ' + alignCls + '" style="max-width:1160px;margin:0 auto;color:' + escapeHtml(bg.textColor) + ';">';
-        html +=
-          '<div class="' + shadowCls + '" style="font-family:' + fontFamily + ';font-size:' + projFontSize + 'px;' +
+        return (
+          '<div class="proj-content ' + alignCls + ' ' + animCls + '" style="max-width:1160px;margin:0 auto;color:' + escapeHtml(bg.textColor) + ';">' +
+          '<div class="' + shadowCls + '" style="font-family:' + fontFamily + ';font-size:clamp(16px, ' + (projFontSize / 12.8).toFixed(2) + 'cqw, ' + Math.round(projFontSize * 1.45) + 'px);' +
           'font-weight:' + projFontWeight + ';line-height:' + lineHeight + ';' +
           (s.uppercase ? 'text-transform:uppercase;letter-spacing:0.04em;' : '') +
-          '">';
-        (slide.lines || []).forEach(function (line) {
-          html += '<div>' + escapeHtml(line) + '</div>';
-        });
-        html += '</div>';
-        html += '</div>';
-      } else if (!isBlack && !projState.currentSlide) {
-        html +=
-          '<div class="proj-content proj-align-center" style="opacity:0.7;color:' + escapeHtml(bg.textColor) + ';">' +
-          churchLogoSvg(76) +
-          '<div style="margin-top:16px;font-size:24px;font-weight:700;">ABIDE Worship</div>' +
-          '<div style="margin-top:6px;font-size:14px;opacity:0.8;">Waiting for slide from Presenter Console...</div>' +
-          '</div>';
+          '">' +
+          (slide.lines || []).map(function (line) {
+            return '<div>' + escapeHtml(line) + '</div>';
+          }).join('') +
+          '</div></div>'
+        );
       }
 
-      html += '</div>';
+      return (
+        '<div class="proj-content proj-align-center" style="opacity:0.75;color:' + escapeHtml(bg.textColor) + ';">' +
+        churchLogoSvg(76) +
+        '<div style="margin-top:16px;font-size:24px;font-weight:700;">ABIDE Worship</div>' +
+        '<div style="margin-top:6px;font-size:14px;opacity:0.82;">Audience Screen Ready • Waiting for Presenter...</div>' +
+        '</div>'
+      );
+    }
+
+    function renderProjectorFull() {
+      var app = document.getElementById('app');
+      if (!app) return;
+      var s = projState.settings || Storage.DEFAULT_PRESENTATION_SETTINGS;
+      var bg = Slides.getPresentationBackgroundStyles(s);
+      var isBlack = Boolean(projState.isBlank);
+      var isWhite = Boolean(!isBlack && projState.isWhite);
+
+      var html =
+        '<div class="projector-fullscreen ' + (isBlack ? 'is-blank ' : '') + (isWhite ? 'is-white ' : '') + '" id="projectorFullscreen" style="' + bg.background + '">';
+
+      if (bg.imageStyle) {
+        html += '<div class="proj-layer-image" id="projLayerImage" style="' + bg.imageStyle + '"></div>';
+      }
+      if (bg.overlayStyle) {
+        html += '<div class="proj-layer-overlay" id="projLayerOverlay" style="' + bg.overlayStyle + '"></div>';
+      }
+
+      html +=
+        '<button type="button" class="projector-fs-btn" id="projFsBtn" title="Toggle Fullscreen (or double-click)">' +
+        icon('maximize', 'icon-lg') +
+        '</button>' +
+        '<div id="projSlideMount">' + buildProjectorSlideInnerHtml(bg) + '</div>' +
+        '</div>';
+
       app.innerHTML = html;
 
       var fsBtn = document.getElementById('projFsBtn');
       if (fsBtn) {
-        fsBtn.addEventListener('click', function () {
-          if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function () {});
-          } else {
-            document.exitFullscreen && document.exitFullscreen().catch(function () {});
-          }
+        fsBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          toggleAudienceBrowserFullscreen();
         });
       }
+      var root = document.getElementById('projectorFullscreen');
+      if (root) {
+        root.addEventListener('mousemove', pokeProjectorHud);
+        root.addEventListener('touchstart', pokeProjectorHud, { passive: true });
+        root.addEventListener('dblclick', toggleAudienceBrowserFullscreen);
+      }
+      pokeProjectorHud();
     }
 
+    var lastRenderedBgSignature = '';
+    function renderProjector() {
+      var s = projState.settings || Storage.DEFAULT_PRESENTATION_SETTINGS;
+      var bg = Slides.getPresentationBackgroundStyles(s);
+      var bgSignature = [bg.background, bg.imageStyle, bg.overlayStyle].join('|');
+      var root = document.getElementById('projectorFullscreen');
+      var mount = document.getElementById('projSlideMount');
+      if (!root || !mount || bgSignature !== lastRenderedBgSignature) {
+        lastRenderedBgSignature = bgSignature;
+        renderProjectorFull();
+        return;
+      }
+      var isBlack = Boolean(projState.isBlank);
+      var isWhite = Boolean(!isBlack && projState.isWhite);
+      root.classList.toggle('is-blank', isBlack);
+      root.classList.toggle('is-white', isWhite);
+      mount.innerHTML = buildProjectorSlideInnerHtml(bg);
+    }
+
+    function applyProjectionPayload(data) {
+      if (!data || data.type !== 'projection_update') return;
+      projState.isCasting = data.isCasting !== false;
+      projState.currentSlide = data.slide || null;
+      projState.isBlank = Boolean(data.isBlank);
+      projState.isWhite = Boolean(data.isWhite);
+      projState.isCleared = Boolean(data.isCleared);
+      projState.slideDir = typeof data.slideDir === 'string' ? data.slideDir : 'fade';
+
+      if (data.settings) {
+        var merged = Object.assign({}, Storage.DEFAULT_PRESENTATION_SETTINGS, data.settings);
+        if (!merged.backgroundImage && projState.cachedBgDataUrl && data.hasBackgroundImage !== false) {
+          merged.backgroundImage = projState.cachedBgDataUrl;
+        }
+        projState.settings = merged;
+      }
+
+      if (data.hasBackgroundImage && liveRoomId) {
+        var bgKey = liveRoomId + ':' + (data.bgUpdatedAt || 0);
+        if (projState.bgFetchedKey !== bgKey) {
+          projState.bgFetchedKey = bgKey;
+          fetch('./api/background-image?deviceId=' + encodeURIComponent(liveRoomId))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (res) {
+              if (res && res.dataUrl) {
+                projState.cachedBgDataUrl = res.dataUrl;
+                projState.settings = Object.assign({}, projState.settings, { backgroundImage: res.dataUrl });
+                renderProjector();
+              }
+            })
+            .catch(function () {});
+        }
+      }
+      renderProjector();
+    }
+
+    // 1. Load cached snapshot immediately if available
+    try {
+      var savedLive = localStorage.getItem(LIVE_PROJ_STORAGE_KEY);
+      if (savedLive) {
+        var parsedLive = JSON.parse(savedLive);
+        if (parsedLive && parsedLive.type === 'projection_update') {
+          applyProjectionPayload(parsedLive);
+        }
+      }
+    } catch (e) {}
+
+    // 2. Listen to BroadcastChannel (same-browser instant sync)
     if (Storage.projectionChannel) {
       Storage.projectionChannel.onmessage = function (ev) {
-        var data = ev.data;
-        if (!data || data.type !== 'projection_update') return;
-        projState.currentSlide = data.slide || null;
-        if (data.settings) projState.settings = data.settings;
-        projState.isBlank = Boolean(data.isBlank);
-        projState.isCleared = Boolean(data.isCleared);
-        renderProjector();
+        applyProjectionPayload(ev.data);
       };
-      // Request current slide from opener console
       try {
         Storage.projectionChannel.postMessage({ type: 'projector_ready' });
       } catch (e) {}
     }
 
+    // 3. Listen to localStorage cross-tab events (same-origin fallback)
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === LIVE_PROJ_STORAGE_KEY && ev.newValue) {
+        try {
+          applyProjectionPayload(JSON.parse(ev.newValue));
+        } catch (e) {}
+      }
+    });
+
+    // 4. Listen to worship settings channel
     if (Storage.worshipChannel) {
       Storage.worshipChannel.onmessage = function (ev) {
         if (ev.data && ev.data.type === 'settings') {
           var nextSettings = Storage.getPresentationSettings();
           Storage.getBackgroundImage().then(function (imgData) {
-            if (imgData) nextSettings.backgroundImage = imgData;
+            if (imgData) {
+              projState.cachedBgDataUrl = imgData;
+              nextSettings.backgroundImage = imgData;
+            }
             projState.settings = nextSettings;
             renderProjector();
           });
@@ -274,9 +407,26 @@
       };
     }
 
+    // 5. Connect to live server SSE stream when ?live=<deviceId> is specified (cross-device / remote TV)
+    if (liveRoomId && typeof window.EventSource === 'function') {
+      try {
+        var sseUrl = './api/live-projection/stream?deviceId=' + encodeURIComponent(liveRoomId);
+        var es = new window.EventSource(sseUrl);
+        es.onmessage = function (ev) {
+          if (!ev.data) return;
+          try {
+            applyProjectionPayload(JSON.parse(ev.data));
+          } catch (e) {}
+        };
+      } catch (e) {}
+    }
+
     Storage.getBackgroundImage().then(function (imgData) {
-      if (imgData && !projState.settings.backgroundImage) {
-        projState.settings.backgroundImage = imgData;
+      if (imgData) {
+        projState.cachedBgDataUrl = imgData;
+        if (!projState.settings.backgroundImage) {
+          projState.settings.backgroundImage = imgData;
+        }
       }
       renderProjector();
     });
@@ -314,6 +464,7 @@
     deferredPrompt: null,
     showIosGuide: false,
     showQrModal: false,
+    qrMode: 'app', // 'app' | 'audience'
     qrUrlInput: null,
 
     // Song Detail / Transposer modal
@@ -337,12 +488,21 @@
     showLiturgyModal: false,
     liturgyForm: { type: 'liturgy', title: '', content: '', durationMinutes: 3 },
 
-    // Presenter Console
+    // Presenter Console (PowerPoint Slide Show)
     presentingSongId: null,
+    presentingSetlistId: null,
     presentingSlideIndex: 0,
     presenterIsBlank: false,
+    presenterIsWhite: false,
     presenterIsCleared: false,
     showPresenterSettings: true,
+    isCasting: false,
+    audienceConnected: false,
+    audienceViewerCount: 0,
+    isStageDisplay: false,
+    stageFullScreenOnly: false,
+    stageShowGrid: false,
+    stageSlideDir: 'fade',
 
     // Toast
     toastText: '',
@@ -374,21 +534,150 @@
     existing.textContent = state.toastText;
   }
 
-  function broadcastProjection() {
-    if (!Storage.projectionChannel || !state.presentingSongId) return;
+  function getActivePresentationDeck() {
+    var s = state.presentationSettings;
+    if (state.presentingSetlistId) {
+      var sl = findSetlistById(state.presentingSetlistId);
+      if (sl) {
+        var deckSlides = [];
+        (sl.items || []).forEach(function (item) {
+          if (item.type === 'song' && item.songId) {
+            var linked = findSongById(item.songId);
+            if (linked) {
+              var songSlides = Slides.buildSlidesForSong(linked, s);
+              songSlides.forEach(function (slide) {
+                deckSlides.push(Object.assign({}, slide, {
+                  songTitle: linked.title,
+                  setlistItemId: item.id,
+                  globalSlideIndex: deckSlides.length,
+                }));
+              });
+            }
+          } else if (item && (item.title || item.content)) {
+            var titleText = String(item.title || item.type || 'Service Item').trim();
+            var contentLines = String(item.content || '')
+              .split('\n')
+              .map(function (l) { return l.trim(); })
+              .filter(Boolean);
+            var lines = contentLines.length > 0 ? [titleText].concat(contentLines).slice(0, 5) : [titleText];
+            deckSlides.push({
+              songId: item.id,
+              songTitle: titleText,
+              sectionName: (item.type || 'Note').charAt(0).toUpperCase() + (item.type || 'Note').slice(1),
+              sectionType: item.type || 'liturgy',
+              isTitleSlide: contentLines.length === 0,
+              slideIndex: 0,
+              totalSlidesInSection: 1,
+              globalSlideIndex: deckSlides.length,
+              text: lines.join('\n'),
+              lines: lines,
+            });
+          }
+        });
+        if (deckSlides.length > 0) {
+          var cur = deckSlides[state.presentingSlideIndex] || deckSlides[0];
+          return {
+            title: sl.name || 'Service Deck',
+            subtitle: (cur && cur.songTitle ? cur.songTitle + ' • ' : '') + (sl.serviceType || 'Setlist'),
+            slides: deckSlides,
+          };
+        }
+      }
+    }
+
     var song = findSongById(state.presentingSongId);
-    if (!song) return;
-    var slides = Slides.buildSlidesForSong(song, state.presentationSettings);
-    var currentSlide = slides[state.presentingSlideIndex] || slides[0] || null;
+    if (!song) return { title: '', subtitle: '', slides: [] };
+    return {
+      title: song.title,
+      subtitle: 'Key ' + (song.defaultKey || 'C') + (song.tempo ? ' • ' + song.tempo + ' BPM' : ''),
+      slides: Slides.buildSlidesForSong(song, s),
+    };
+  }
+
+  function getCastingSubLabel() {
+    if (state.presenterIsBlank) return 'Blackout active on TV';
+    if (state.presenterIsWhite) return 'White screen active on TV';
+    if (state.presenterIsCleared) return 'Lyrics cleared on TV';
+    if (state.audienceViewerCount > 0 || state.audienceConnected) return 'Live on TV Screen';
+    return 'Broadcasting to TV Screen';
+  }
+
+  function broadcastProjection() {
+    if (!state.presentingSongId && !state.presentingSetlistId) return;
+    var deck = getActivePresentationDeck();
+    var currentSlide = deck.slides[state.presentingSlideIndex] || deck.slides[0] || null;
+    var hasBgImg = Boolean(state.presentationSettings && state.presentationSettings.backgroundImage);
+
+    var payload = {
+      type: 'projection_update',
+      isCasting: Boolean(state.isCasting),
+      slide: currentSlide,
+      settings: state.presentationSettings,
+      isBlank: state.presenterIsBlank,
+      isWhite: state.presenterIsWhite,
+      isCleared: state.presenterIsCleared,
+      slideDir: state.stageSlideDir || 'fade',
+      hasBackgroundImage: hasBgImg,
+    };
+
+    if (Storage.projectionChannel) {
+      try {
+        Storage.projectionChannel.postMessage(payload);
+      } catch (e) {}
+    }
+
+    var compactSettings = Object.assign({}, state.presentationSettings);
+    delete compactSettings.backgroundImage;
+
     try {
-      Storage.projectionChannel.postMessage({
-        type: 'projection_update',
-        slide: currentSlide,
-        settings: state.presentationSettings,
-        isBlank: state.presenterIsBlank,
-        isCleared: state.presenterIsCleared,
-      });
+      localStorage.setItem(
+        LIVE_PROJ_STORAGE_KEY,
+        JSON.stringify({
+          type: 'projection_update',
+          isCasting: Boolean(state.isCasting),
+          slide: currentSlide,
+          settings: compactSettings,
+          isBlank: state.presenterIsBlank,
+          isWhite: state.presenterIsWhite,
+          isCleared: state.presenterIsCleared,
+          slideDir: state.stageSlideDir || 'fade',
+          hasBackgroundImage: hasBgImg,
+          ts: Date.now(),
+        })
+      );
     } catch (e) {}
+
+    if (state.isOnline && state.deviceId) {
+      try {
+        fetch('./api/live-projection', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Device-Id': state.deviceId,
+          },
+          body: JSON.stringify({
+            deviceId: state.deviceId,
+            isCasting: Boolean(state.isCasting),
+            slide: currentSlide,
+            settings: compactSettings,
+            isBlank: state.presenterIsBlank,
+            isWhite: state.presenterIsWhite,
+            isCleared: state.presenterIsCleared,
+            slideDir: state.stageSlideDir || 'fade',
+            hasBackgroundImage: hasBgImg,
+          }),
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (res) {
+            if (res && typeof res.viewerCount === 'number' && res.viewerCount !== state.audienceViewerCount) {
+              state.audienceViewerCount = res.viewerCount;
+              var lbl = document.getElementById('castingViewerLabel');
+              if (lbl) lbl.textContent = getCastingSubLabel();
+            }
+          })
+          .catch(function () {});
+      } catch (e) {}
+    }
   }
 
   function findSongById(id) {
@@ -428,13 +717,10 @@
   function updatePresentationSettings(patch) {
     state.presentationSettings = Object.assign({}, state.presentationSettings, patch);
     Storage.savePresentationSettings(state.presentationSettings);
-    if (state.presentingSongId) {
-      var song = findSongById(state.presentingSongId);
-      if (song) {
-        var newSlides = Slides.buildSlidesForSong(song, state.presentationSettings);
-        if (state.presentingSlideIndex >= newSlides.length) {
-          state.presentingSlideIndex = Math.max(0, newSlides.length - 1);
-        }
+    if (state.presentingSongId || state.presentingSetlistId) {
+      var deck = getActivePresentationDeck();
+      if (state.presentingSlideIndex >= deck.slides.length) {
+        state.presentingSlideIndex = Math.max(0, deck.slides.length - 1);
       }
       broadcastProjection();
     }
@@ -816,7 +1102,7 @@
                   return '<option value="' + escapeHtml(k) + '"' + (currentKey === k ? ' selected' : '') + '>' + escapeHtml(k) + (k === linkedSong.defaultKey ? ' (orig)' : '') + '</option>';
                 }).join('') +
                 '</select></div>' +
-                '<button type="button" class="btn btn-ghost" data-present-song="' + escapeHtml(linkedSong.id) + '" title="Present this song">' + icon('play', 'icon-sm') + '</button>'
+                '<button type="button" class="btn btn-ghost" data-present-setlist-song="' + escapeHtml(linkedSong.id) + '" title="Present from this song in setlist">' + icon('play', 'icon-sm') + '</button>'
               : '') +
             '<button type="button" class="btn btn-ghost" data-remove-item="' + escapeHtml(item.id) + '" title="Remove item" style="color:var(--text-red)">' + icon('trash2', 'icon-sm') + '</button>' +
             '</div>';
@@ -1325,33 +1611,41 @@
 
   function renderQrModal() {
     if (!state.showQrModal) return '';
-    var currentSiteUrl = getWebsiteShareUrl();
-    var rawInput = state.qrUrlInput !== null ? state.qrUrlInput : currentSiteUrl;
-    var activeUrl = rawInput.trim() || currentSiteUrl;
-    var isCustom = activeUrl !== currentSiteUrl;
+    var defaultUrl = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+    var rawInput = state.qrUrlInput !== null ? state.qrUrlInput : defaultUrl;
+    var activeUrl = rawInput.trim() || defaultUrl;
+    var isCustom = activeUrl !== defaultUrl;
     var qrSvg = QR ? QR.renderSvgString(activeUrl, { margin: 2 }) : '';
 
     return (
       '<div class="modal-backdrop" id="qrBackdrop">' +
       '<div class="modal-card modal-sm">' +
       '<div class="modal-header">' +
-      '<h3 style="display:flex;align-items:center;gap:8px">' + icon('qrCode', 'icon-sm') + ' Website QR Code</h3>' +
+      '<h3 style="display:flex;align-items:center;gap:8px">' + icon('qrCode', 'icon-sm') + ' Website &amp; Screen QR</h3>' +
       '<button type="button" class="btn btn-ghost" id="closeQrModalBtn" aria-label="Close">' + icon('x', 'icon') + '</button>' +
       '</div>' +
       '<div class="modal-body">' +
+      '<div class="segmented" style="width:100%">' +
+      '<button type="button" style="flex:1;justify-content:center" class="' + (state.qrMode !== 'audience' ? 'active' : '') + '" data-qr-mode="app">App Link</button>' +
+      '<button type="button" style="flex:1;justify-content:center" class="' + (state.qrMode === 'audience' ? 'active' : '') + '" data-qr-mode="audience">Audience Screen</button>' +
+      '</div>' +
       '<div class="qr-modal-stage">' +
       '<div class="qr-modal-card">' + qrSvg + '</div>' +
-      '<div class="qr-modal-caption">Point any phone camera at this QR code to open <strong>ABIDE Worship</strong>.</div>' +
+      '<div class="qr-modal-caption">' +
+      (state.qrMode === 'audience'
+        ? 'Open this on a projector computer or Smart TV to display <strong>full-screen lyrics only</strong> while your device stays in Presenter View.'
+        : 'Point any phone camera at this QR code to open <strong>ABIDE Worship</strong>.') +
+      '</div>' +
       '</div>' +
       '<div class="form-field">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-      '<label for="qrUrlInput">Website Link</label>' +
+      '<label for="qrUrlInput">' + (state.qrMode === 'audience' ? 'Audience Screen Link' : 'Website Link') + '</label>' +
       (isCustom
-        ? '<button type="button" class="btn btn-ghost" id="resetQrUrlBtn" style="padding:2px 8px;font-size:11px">Use Current Link</button>'
+        ? '<button type="button" class="btn btn-ghost" id="resetQrUrlBtn" style="padding:2px 8px;font-size:11px">Reset Link</button>'
         : '') +
       '</div>' +
       '<div style="display:flex;gap:8px">' +
-      '<input type="url" class="input mono" id="qrUrlInput" style="flex:1;min-width:0" value="' + escapeHtml(rawInput) + '" placeholder="' + escapeHtml(currentSiteUrl) + '" />' +
+      '<input type="url" class="input mono" id="qrUrlInput" style="flex:1;min-width:0" value="' + escapeHtml(rawInput) + '" placeholder="' + escapeHtml(defaultUrl) + '" />' +
       '<button type="button" class="btn btn-secondary" id="copyQrUrlBtn" title="Copy link">' + icon('copy', 'icon-sm') + '</button>' +
       '</div>' +
       '</div>' +
@@ -1370,29 +1664,25 @@
      Presenter Mode Console (Container-Query Proportional Scaling + Editable Backgrounds)
      -------------------------------------------------------------------------- */
   function renderPresenterOverlay() {
-    if (!state.presentingSongId) return '';
-    var song = findSongById(state.presentingSongId);
-    if (!song) return '';
+    if (!state.presentingSongId && !state.presentingSetlistId) return '';
+    var deck = getActivePresentationDeck();
+    var slides = deck.slides;
+    if (slides.length === 0) return '';
 
     var s = state.presentationSettings;
-    var slides = Slides.buildSlidesForSong(song, s);
     var currentSlide = slides[state.presentingSlideIndex] || slides[0] || null;
     var nextSlide = slides[state.presentingSlideIndex + 1] || null;
     var bg = Slides.getPresentationBackgroundStyles(s);
 
-    var fontFamily = s.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
-    var fontWeight = s.fontFamily === 'display' ? 800 : 600;
-    var lineHeight = s.lineSpacing === 'tight' ? 1.15 : s.lineSpacing === 'relaxed' ? 1.55 : 1.3;
-    var previewCqw = Math.max(1.875, (Number(s.fontSize || 48) / 1280) * 100);
-    var alignCls = s.textAlign === 'left' ? 'proj-align-left' : s.textAlign === 'right' ? 'proj-align-right' : 'proj-align-center';
     var isBlank = state.presenterIsBlank;
 
-    // Build unique section jump pills
+    // Build jump pills (song titles in Setlist mode, or section names in single-song mode)
     var sectionsSeen = [];
     slides.forEach(function (sl, idx) {
+      var label = state.presentingSetlistId ? (sl.songTitle || sl.sectionName) : sl.sectionName;
       var last = sectionsSeen[sectionsSeen.length - 1];
-      if (!last || last.name !== sl.sectionName) {
-        sectionsSeen.push({ name: sl.sectionName, firstIndex: idx });
+      if (!last || last.name !== label) {
+        sectionsSeen.push({ name: label, firstIndex: idx });
       }
     });
 
@@ -1402,12 +1692,14 @@
       '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
       '<span class="live-dot"></span>' +
       '<div style="min-width:0">' +
-      '<div style="font-size:14px;font-weight:800" class="truncate">' + escapeHtml(song.title) + '</div>' +
-      '<div style="font-size:11px;color:var(--text-muted)">Key ' + escapeHtml(song.defaultKey) +
-      (song.tempo ? ' • ' + escapeHtml(song.tempo) + ' BPM' : '') +
+      '<div style="font-size:14px;font-weight:800" class="truncate">' + escapeHtml(deck.title) + '</div>' +
+      '<div style="font-size:11px;color:var(--text-muted)">' + escapeHtml(deck.subtitle) +
       ' • Slide ' + (slides.length > 0 ? state.presentingSlideIndex + 1 : 0) + ' of ' + slides.length +
       '</div></div></div>' +
-      '<div style="display:flex;align-items:center;gap:8px">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" style="padding:5px 12px;font-size:12px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
+      '<button type="button" class="btn btn-primary" id="headerPlayScreenBtn">' + icon('play', 'icon-sm') + ' Play</button>' +
+      '<a href="' + escapeHtml(getAudienceScreenHref()) + '" target="abide_audience_screen" class="btn btn-secondary" id="headerAudienceBtn" title="Open full-screen lyrics on your TV or 2nd monitor">' + icon('monitor', 'icon-sm') + '<span class="desktop-label">TV Screen</span></a>' +
       '<button type="button" class="btn ' + (state.showPresenterSettings ? 'btn-primary' : 'btn-secondary') + '" id="toggleSettingsDrawerBtn">' + icon('sliders', 'icon-sm') + '<span class="desktop-label">Background &amp; Display</span></button>' +
       '<button type="button" class="btn btn-secondary" id="closePresenterBtn">' + icon('x', 'icon-sm') + ' Close</button>' +
       '</div>' +
@@ -1417,7 +1709,7 @@
     // Left live preview column
     html +=
       '<aside class="presenter-left">' +
-      '<div class="preview-label-row"><span>Live Projector Output</span><span>' + Number(s.fontSize || 48) + 'px</span></div>' +
+      '<div class="preview-label-row"><span>Display Output</span><span>' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span></div>' +
       '<div class="live-preview-box ' + (isBlank ? 'is-blank' : '') + '" style="' + (isBlank ? 'background:#000000;' : bg.background) + '">';
 
     if (!isBlank && bg.imageStyle) {
@@ -1427,26 +1719,13 @@
       html += '<div class="proj-layer-overlay" style="' + bg.overlayStyle + '"></div>';
     }
 
-    if (isBlank) {
-      html += '<div class="proj-content proj-align-center" style="color:#ef4444;font-size:11px;font-weight:800;letter-spacing:0.1em">SCREEN BLACKOUT [B]</div>';
-    } else if (state.presenterIsCleared) {
-      html += '<div class="proj-content proj-align-center" style="color:' + escapeHtml(bg.textColor) + ';opacity:0.65;font-size:11px;font-weight:700">TEXT CLEARED [C]</div>';
-    } else if (currentSlide) {
-      var previewFontCqw = currentSlide.isTitleSlide
-        ? (previewCqw * 1.25).toFixed(3)
-        : previewCqw.toFixed(3);
-      var previewFontWeight = currentSlide.isTitleSlide ? 800 : fontWeight;
-      html +=
-        '<div class="proj-content ' + alignCls + '" style="color:' + escapeHtml(bg.textColor) + ';">' +
-        '<div class="' + (s.textShadow ? 'text-shadow-subtle' : '') + '" style="font-family:' + fontFamily + ';font-size:' + previewFontCqw + 'cqw;font-weight:' + previewFontWeight + ';line-height:' + lineHeight + ';' + (s.uppercase ? 'text-transform:uppercase;letter-spacing:0.04em;' : '') + '">' +
-        (currentSlide.lines || []).map(function (line) {
-          return '<div>' + escapeHtml(line) + '</div>';
-        }).join('') +
-        '</div>' +
-        '</div>';
-    }
-
     html +=
+      '<div class="casting-box-inner">' +
+      '<button type="button" class="btn btn-primary btn-lg live-play-btn" id="playOnScreenBtn">' +
+      icon('play', 'icon-sm') + ' Play on Screen' +
+      '</button>' +
+      '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" style="padding:4px 10px;font-size:11px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
+      '</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px">' +
       '<button type="button" class="btn ' + (isBlank ? 'btn-danger' : 'btn-secondary') + '" style="flex:1" id="toggleBlankBtn">' + icon('eyeOff', 'icon-sm') + ' Blackout [B]</button>' +
@@ -1456,13 +1735,13 @@
       '<button type="button" class="btn btn-secondary btn-lg" style="flex:1" id="prevSlideBtn"' + (state.presentingSlideIndex <= 0 ? ' disabled' : '') + '>' + icon('chevronLeft', 'icon-sm') + ' Prev</button>' +
       '<button type="button" class="btn btn-primary btn-lg" style="flex:1" id="nextSlideBtn"' + (state.presentingSlideIndex >= slides.length - 1 ? ' disabled' : '') + '>Next ' + icon('chevronRight', 'icon-sm') + '</button>' +
       '</div>' +
-      '<div class="preview-label-row"><span>Next Up</span><span>' + (nextSlide ? escapeHtml(nextSlide.sectionName) : 'End') + '</span></div>' +
+      '<div class="preview-label-row"><span>Next Up</span><span>' + (nextSlide ? escapeHtml((state.presentingSetlistId && nextSlide.isTitleSlide ? nextSlide.songTitle + ' · ' : '') + nextSlide.sectionName) : 'End') + '</span></div>' +
       '<div class="next-preview-box">' +
       (nextSlide
         ? '<div>' + (nextSlide.lines || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') + '</div>'
-        : '<span style="color:var(--text-faint)">End of song</span>') +
+        : '<span style="color:var(--text-faint)">End of presentation</span>') +
       '</div>' +
-      '<div style="font-size:11px;color:var(--text-faint);line-height:1.5">Shortcuts: <strong>Space / →</strong> Next • <strong>←</strong> Prev • <strong>B</strong> Blackout • <strong>C</strong> Clear • <strong>Esc</strong> Exit</div>' +
+      '<div style="font-size:11px;color:var(--text-faint);line-height:1.5">Remote: <strong>Space / →</strong> Next • <strong>←</strong> Prev • <strong>B</strong> Black • <strong>W</strong> White • <strong>C</strong> Clear • <strong>Esc</strong> Close</div>' +
       '</aside>';
 
     // Center slide deck
@@ -1470,7 +1749,8 @@
       '<section class="presenter-center">' +
       '<div class="jump-bar">' +
       sectionsSeen.map(function (sec) {
-        var isCurrentSec = currentSlide && currentSlide.sectionName === sec.name;
+        var curLabel = currentSlide ? (state.presentingSetlistId ? (currentSlide.songTitle || currentSlide.sectionName) : currentSlide.sectionName) : '';
+        var isCurrentSec = curLabel === sec.name;
         return '<button type="button" class="jump-btn ' + (isCurrentSec ? 'active' : '') + '" data-jump-slide="' + sec.firstIndex + '">' + escapeHtml(sec.name) + '</button>';
       }).join('') +
       '</div>' +
@@ -1478,10 +1758,13 @@
       slides.map(function (sl, idx) {
         var isCur = idx === state.presentingSlideIndex;
         var isNxt = idx === state.presentingSlideIndex + 1;
+        var headLabel = state.presentingSetlistId && sl.isTitleSlide
+          ? sl.songTitle + ' · Title'
+          : sl.sectionName + (sl.totalSlidesInSection > 1 ? ' (' + (sl.slideIndex + 1) + '/' + sl.totalSlidesInSection + ')' : '');
         return (
           '<button type="button" class="slide-tile ' + (isCur ? 'current' : isNxt ? 'next' : '') + '" data-jump-slide="' + idx + '">' +
           '<div class="slide-tile-head">' +
-          '<span style="color:' + (isCur ? 'var(--text-indigo)' : isNxt ? 'var(--text-amber)' : 'var(--text-muted)') + '">' + escapeHtml(sl.sectionName) + (sl.totalSlidesInSection > 1 ? ' (' + (sl.slideIndex + 1) + '/' + sl.totalSlidesInSection + ')' : '') + '</span>' +
+          '<span class="truncate" style="color:' + (isCur ? 'var(--text-indigo)' : isNxt ? 'var(--text-amber)' : 'var(--text-muted)') + '">' + escapeHtml(headLabel) + '</span>' +
           '<span style="color:var(--text-faint)">#' + (idx + 1) + '</span>' +
           '</div>' +
           '<div class="slide-tile-lines">' +
@@ -1662,6 +1945,7 @@
     html += renderIosGuideModal();
     html += renderQrModal();
     html += renderPresenterOverlay();
+    html += renderStageDisplayOverlay();
 
     app.innerHTML = html;
     bindEvents();
@@ -1701,12 +1985,446 @@
     var song = findSongById(songId);
     if (!song) return;
     state.detailSongId = null;
+    state.presentingSetlistId = null;
     state.presentingSongId = song.id;
     state.presentingSlideIndex = 0;
     state.presenterIsBlank = false;
+    state.presenterIsWhite = false;
     state.presenterIsCleared = false;
+    state.isCasting = false;
+    state.isStageDisplay = false;
+    state.stageFullScreenOnly = false;
+    state.stageShowGrid = false;
     render();
     broadcastProjection();
+  }
+
+  function openSetlistPresenter(setlistId, startSongId) {
+    var sl = findSetlistById(setlistId);
+    if (!sl) return;
+    state.detailSongId = null;
+    state.presentingSetlistId = sl.id;
+    state.presentingSongId = startSongId || null;
+    state.presenterIsBlank = false;
+    state.presenterIsWhite = false;
+    state.presenterIsCleared = false;
+    state.isCasting = false;
+    state.isStageDisplay = false;
+    state.stageFullScreenOnly = false;
+    state.stageShowGrid = false;
+
+    var deck = getActivePresentationDeck();
+    if (deck.slides.length === 0) {
+      state.presentingSetlistId = null;
+      state.presentingSongId = null;
+      showToast('Add a song to this setlist first');
+      return;
+    }
+
+    var startIdx = 0;
+    if (startSongId) {
+      var foundIdx = deck.slides.findIndex(function (s) { return s.songId === startSongId; });
+      if (foundIdx >= 0) startIdx = foundIdx;
+    }
+    state.presentingSlideIndex = startIdx;
+    render();
+    broadcastProjection();
+  }
+
+  function toggleCasting() {
+    if (!state.presentingSongId && !state.presentingSetlistId) return;
+    state.isCasting = !state.isCasting;
+    if (state.isCasting) {
+      state.presenterIsBlank = false;
+      state.presenterIsWhite = false;
+      state.presenterIsCleared = false;
+    }
+    broadcastProjection();
+    if (state.isStageDisplay) {
+      syncStageDisplayInPlace();
+    } else {
+      render();
+    }
+  }
+
+  var stageIdleTimer = null;
+  function pokeStageHud() {
+    var overlay = document.getElementById('stageDisplayOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('is-idle');
+    if (stageIdleTimer) clearTimeout(stageIdleTimer);
+    if (state.stageShowGrid || !state.stageFullScreenOnly) return;
+    stageIdleTimer = setTimeout(function () {
+      var ov = document.getElementById('stageDisplayOverlay');
+      if (ov && !state.stageShowGrid && state.stageFullScreenOnly) {
+        ov.classList.add('is-idle');
+      }
+    }, 2200);
+  }
+
+  function enterStageDisplay() {
+    if (!state.presentingSongId && !state.presentingSetlistId) return;
+    state.isStageDisplay = true;
+    state.stageFullScreenOnly = false;
+    state.stageShowGrid = false;
+    state.stageSlideDir = 'fade';
+    render();
+    pokeStageHud();
+  }
+
+  function toggleStageFullscreen() {
+    if (!state.isStageDisplay) return;
+    state.stageFullScreenOnly = !state.stageFullScreenOnly;
+    state.stageShowGrid = false;
+    syncStageDisplayInPlace();
+    if (state.stageFullScreenOnly) {
+      pokeStageHud();
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(function () {});
+        }
+      } catch (e) {}
+    } else {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(function () {});
+        }
+      } catch (e) {}
+    }
+  }
+
+  function exitStageDisplay() {
+    if (stageIdleTimer) {
+      clearTimeout(stageIdleTimer);
+      stageIdleTimer = null;
+    }
+    state.isStageDisplay = false;
+    state.stageFullScreenOnly = false;
+    state.stageShowGrid = false;
+    state.presenterIsWhite = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+    } catch (e) {}
+    render();
+  }
+
+  function buildStageSlideInnerHtml(currentSlide, bg) {
+    if (state.presenterIsBlank || state.presenterIsWhite || state.presenterIsCleared || !currentSlide) {
+      return '';
+    }
+    var s = state.presentationSettings;
+    var fontFamily = s.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
+    var fontWeight = s.fontFamily === 'display' ? 800 : 600;
+    var lineHeight = s.lineSpacing === 'tight' ? 1.15 : s.lineSpacing === 'relaxed' ? 1.55 : 1.32;
+    var alignCls = s.textAlign === 'left' ? 'proj-align-left' : s.textAlign === 'right' ? 'proj-align-right' : 'proj-align-center';
+    var shadowCls = s.textShadow ? 'text-shadow-projector' : '';
+    var stageFontSize = currentSlide.isTitleSlide
+      ? Math.round(Number(s.fontSize || 48) * 1.25)
+      : Number(s.fontSize || 48);
+    var stageFontWeight = currentSlide.isTitleSlide ? 800 : fontWeight;
+    var animCls =
+      state.stageSlideDir === 'next'
+        ? 'ppt-anim-next'
+        : state.stageSlideDir === 'prev'
+        ? 'ppt-anim-prev'
+        : 'ppt-anim-fade';
+
+    return (
+      '<div class="proj-content ' + alignCls + ' ' + animCls + '" style="max-width:1160px;margin:0 auto;color:' + escapeHtml(bg.textColor) + ';">' +
+      '<div class="' + shadowCls + '" style="font-family:' + fontFamily + ';font-size:clamp(15px, ' + (stageFontSize / 12.8).toFixed(2) + 'cqw, ' + Math.round(stageFontSize * 1.4) + 'px);' +
+      'font-weight:' + stageFontWeight + ';line-height:' + lineHeight + ';' +
+      (s.uppercase ? 'text-transform:uppercase;letter-spacing:0.04em;' : '') +
+      '">' +
+      (currentSlide.lines || []).map(function (line) {
+        return '<div>' + escapeHtml(line) + '</div>';
+      }).join('') +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildStageDeckHtml(slides) {
+    var currentSlide = slides[state.presentingSlideIndex] || slides[0] || null;
+    var curLabel = currentSlide
+      ? (state.presentingSetlistId ? (currentSlide.songTitle || currentSlide.sectionName) : currentSlide.sectionName)
+      : '';
+
+    var sectionsSeen = [];
+    slides.forEach(function (sl, idx) {
+      var label = state.presentingSetlistId ? (sl.songTitle || sl.sectionName) : sl.sectionName;
+      var last = sectionsSeen[sectionsSeen.length - 1];
+      if (!last || last.name !== label) {
+        sectionsSeen.push({ name: label, firstIndex: idx });
+      }
+    });
+
+    return (
+      '<section class="presenter-center stage-deck-pane" id="stageDeckPane">' +
+      '<div class="jump-bar">' +
+      sectionsSeen.map(function (sec) {
+        var isCurrentSec = curLabel === sec.name;
+        return '<button type="button" class="jump-btn ' + (isCurrentSec ? 'active' : '') + '" data-stage-jump="' + sec.firstIndex + '" data-stage-jump-label="' + escapeHtml(sec.name) + '">' + escapeHtml(sec.name) + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="slides-grid">' +
+      slides.map(function (sl, idx) {
+        var isCur = idx === state.presentingSlideIndex;
+        var isNxt = idx === state.presentingSlideIndex + 1;
+        var headLabel = state.presentingSetlistId && sl.isTitleSlide
+          ? sl.songTitle + ' · Title'
+          : sl.sectionName + (sl.totalSlidesInSection > 1 ? ' (' + (sl.slideIndex + 1) + '/' + sl.totalSlidesInSection + ')' : '');
+        return (
+          '<button type="button" class="slide-tile ' + (isCur ? 'current' : isNxt ? 'next' : '') + '" data-stage-jump="' + idx + '" data-stage-slide="' + idx + '">' +
+          '<div class="slide-tile-head">' +
+          '<span class="truncate stage-tile-label" style="color:' + (isCur ? 'var(--text-indigo)' : isNxt ? 'var(--text-amber)' : 'var(--text-muted)') + '">' + escapeHtml(headLabel) + '</span>' +
+          '<span style="color:var(--text-faint)">#' + (idx + 1) + '</span>' +
+          '</div>' +
+          '<div class="slide-tile-lines">' +
+          (sl.lines || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') +
+          '</div>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function buildStageQuickStripHtml(slides) {
+    if (!state.stageShowGrid || !state.stageFullScreenOnly) return '';
+    return (
+      '<div class="stage-quick-strip" id="stageQuickStrip">' +
+      slides.map(function (sl, idx) {
+        var isCur = idx === state.presentingSlideIndex;
+        var label = state.presentingSetlistId && sl.isTitleSlide
+          ? sl.songTitle
+          : sl.sectionName;
+        return (
+          '<button type="button" class="stage-quick-card ' + (isCur ? 'current' : '') + '" data-stage-strip-jump="' + idx + '">' +
+          '<div class="stage-quick-meta"><span class="truncate">' + escapeHtml(label) + '</span><span>#' + (idx + 1) + '</span></div>' +
+          '<div class="stage-quick-text">' + escapeHtml((sl.lines || []).join(' ')) + '</div>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function syncStageDisplayInPlace() {
+    var overlay = document.getElementById('stageDisplayOverlay');
+    if (!overlay) {
+      render();
+      return;
+    }
+    var deck = getActivePresentationDeck();
+    var slides = deck.slides;
+    var currentSlide = slides[state.presentingSlideIndex] || slides[0] || null;
+    var bg = Slides.getPresentationBackgroundStyles(state.presentationSettings);
+    var isBlack = Boolean(state.presenterIsBlank);
+    var isWhite = Boolean(!isBlack && state.presenterIsWhite);
+    var isCleared = Boolean(state.presenterIsCleared);
+    var isFs = Boolean(state.stageFullScreenOnly);
+
+    overlay.classList.toggle('is-fullscreen-only', isFs);
+    if (!isFs) overlay.classList.remove('is-idle');
+
+    var canvas = document.getElementById('stageDisplayCanvas');
+    if (canvas) {
+      canvas.classList.toggle('is-blank', isBlack);
+      canvas.classList.toggle('is-white', isWhite);
+    }
+
+    var mount = document.getElementById('stageSlideMount');
+    if (mount) {
+      mount.innerHTML = buildStageSlideInnerHtml(currentSlide, bg);
+    }
+
+    // Presenter bar controls
+    var barCount = document.getElementById('stageBarCount');
+    if (barCount) {
+      barCount.textContent = (slides.length > 0 ? state.presentingSlideIndex + 1 : 0) + ' / ' + slides.length;
+    }
+    var barPrev = document.getElementById('stageBarPrev');
+    if (barPrev) barPrev.disabled = state.presentingSlideIndex <= 0;
+    var barNext = document.getElementById('stageBarNext');
+    if (barNext) barNext.disabled = state.presentingSlideIndex >= slides.length - 1;
+    var barBlank = document.getElementById('stageBarBlank');
+    if (barBlank) {
+      barBlank.classList.toggle('btn-danger', isBlack);
+      barBlank.classList.toggle('btn-secondary', !isBlack);
+    }
+    var barWhite = document.getElementById('stageBarWhite');
+    if (barWhite) {
+      barWhite.classList.toggle('btn-primary', isWhite);
+      barWhite.classList.toggle('btn-secondary', !isWhite);
+    }
+    var barClear = document.getElementById('stageBarClear');
+    if (barClear) {
+      barClear.classList.toggle('btn-amber', isCleared);
+      barClear.classList.toggle('btn-secondary', !isCleared);
+    }
+    var barCastBadge = document.getElementById('stageBarCastBadge');
+    if (barCastBadge) {
+      barCastBadge.classList.toggle('is-not-casting', !state.isCasting);
+      barCastBadge.innerHTML = '<span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting');
+    }
+    var barCastBtn = document.getElementById('stageBarCastBtn');
+    if (barCastBtn) {
+      barCastBtn.classList.toggle('btn-primary', !state.isCasting);
+      barCastBtn.classList.toggle('btn-danger', Boolean(state.isCasting));
+      barCastBtn.innerHTML = state.isCasting
+        ? icon('x', 'icon-sm') + ' Stop'
+        : icon('play', 'icon-sm') + ' Play';
+      barCastBtn.title = state.isCasting ? 'Stop casting to TV' : 'Play (Cast to TV screen)';
+    }
+
+    // Sync visible slide deck (section.presenter-center.stage-deck-pane)
+    var curLabel = currentSlide
+      ? (state.presentingSetlistId ? (currentSlide.songTitle || currentSlide.sectionName) : currentSlide.sectionName)
+      : '';
+    var deckPane = document.getElementById('stageDeckPane');
+    if (deckPane) {
+      deckPane.querySelectorAll('[data-stage-jump-label]').forEach(function (pill) {
+        pill.classList.toggle('active', pill.getAttribute('data-stage-jump-label') === curLabel);
+      });
+      var currentTile = null;
+      deckPane.querySelectorAll('[data-stage-slide]').forEach(function (tile) {
+        var idx = parseInt(tile.getAttribute('data-stage-slide'), 10);
+        var isCur = idx === state.presentingSlideIndex;
+        var isNxt = idx === state.presentingSlideIndex + 1;
+        tile.classList.toggle('current', isCur);
+        tile.classList.toggle('next', isNxt);
+        var lbl = tile.querySelector('.stage-tile-label');
+        if (lbl) {
+          lbl.style.color = isCur ? 'var(--text-indigo)' : isNxt ? 'var(--text-amber)' : 'var(--text-muted)';
+        }
+        if (isCur) currentTile = tile;
+      });
+      if (currentTile && !isFs && typeof currentTile.scrollIntoView === 'function') {
+        currentTile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    // Fullscreen HUD controls
+    var countBtn = document.getElementById('stageHudCount');
+    if (countBtn) {
+      countBtn.textContent = (slides.length > 0 ? state.presentingSlideIndex + 1 : 0) + ' / ' + slides.length;
+    }
+    var prevBtn = document.getElementById('stagePrevBtn');
+    if (prevBtn) prevBtn.disabled = state.presentingSlideIndex <= 0;
+    var nextBtn = document.getElementById('stageNextBtn');
+    if (nextBtn) nextBtn.disabled = state.presentingSlideIndex >= slides.length - 1;
+    var blankBtn = document.getElementById('stageBlankBtn');
+    if (blankBtn) blankBtn.classList.toggle('active', isBlack);
+    var gridBtn = document.getElementById('stageGridBtn');
+    if (gridBtn) gridBtn.classList.toggle('active', Boolean(state.stageShowGrid));
+
+    var oldStrip = document.getElementById('stageQuickStrip');
+    if (oldStrip) oldStrip.remove();
+    if (state.stageShowGrid && isFs) {
+      var hud = document.getElementById('stageHud');
+      if (hud) {
+        hud.insertAdjacentHTML('beforebegin', buildStageQuickStripHtml(slides));
+        document.querySelectorAll('[data-stage-strip-jump]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var idx = parseInt(btn.getAttribute('data-stage-strip-jump'), 10) || 0;
+            state.stageShowGrid = false;
+            goToPresentationSlide(idx, idx > state.presentingSlideIndex ? 'next' : 'prev');
+            pokeStageHud();
+          });
+        });
+      }
+    }
+    pokeStageHud();
+  }
+
+  function goToPresentationSlide(targetIndex, dir) {
+    var deck = getActivePresentationDeck();
+    if (deck.slides.length === 0) return;
+    var clamped = Math.max(0, Math.min(deck.slides.length - 1, targetIndex));
+    if (clamped === state.presentingSlideIndex && !state.presenterIsCleared && !state.presenterIsBlank && !state.presenterIsWhite) {
+      return;
+    }
+    state.presentingSlideIndex = clamped;
+    state.presenterIsCleared = false;
+    state.presenterIsBlank = false;
+    state.presenterIsWhite = false;
+    state.stageSlideDir = dir || 'fade';
+    broadcastProjection();
+    if (state.isStageDisplay) {
+      syncStageDisplayInPlace();
+    } else {
+      render();
+    }
+  }
+
+  function renderStageDisplayOverlay() {
+    if ((!state.presentingSongId && !state.presentingSetlistId) || !state.isStageDisplay) return '';
+    var deck = getActivePresentationDeck();
+    var slides = deck.slides;
+    if (slides.length === 0) return '';
+
+    var s = state.presentationSettings;
+    var currentSlide = slides[state.presentingSlideIndex] || slides[0] || null;
+    var bg = Slides.getPresentationBackgroundStyles(s);
+    var isBlack = state.presenterIsBlank;
+    var isWhite = !isBlack && state.presenterIsWhite;
+    var isCleared = Boolean(state.presenterIsCleared);
+    var isFs = Boolean(state.stageFullScreenOnly);
+
+    var html =
+      '<div class="stage-presenter-root ' + (isFs ? 'is-fullscreen-only' : '') + '" id="stageDisplayOverlay">' +
+      '<div class="stage-left-pane">' +
+      '<div class="stage-display-canvas ' + (isBlack ? 'is-blank ' : '') + (isWhite ? 'is-white ' : '') + '" id="stageDisplayCanvas" style="' + bg.background + '">';
+
+    if (bg.imageStyle) {
+      html += '<div class="proj-layer-image" style="' + bg.imageStyle + '"></div>';
+    }
+    if (bg.overlayStyle) {
+      html += '<div class="proj-layer-overlay" style="' + bg.overlayStyle + '"></div>';
+    }
+
+    html +=
+      '<div id="stageSlideMount">' + buildStageSlideInnerHtml(currentSlide, bg) + '</div>' +
+      '</div>' +
+      '<div class="stage-presenter-bar" id="stagePresenterBar">' +
+      '<div class="stage-bar-group">' +
+      '<button type="button" class="btn btn-secondary" id="stageBarPrev" title="Previous slide [←]"' + (state.presentingSlideIndex <= 0 ? ' disabled' : '') + '>' + icon('chevronLeft', 'icon-sm') + ' Prev</button>' +
+      '<span class="tabular" id="stageBarCount" style="font-size:12px;font-weight:700;padding:0 8px;color:var(--text-main)">' + (slides.length > 0 ? state.presentingSlideIndex + 1 : 0) + ' / ' + slides.length + '</span>' +
+      '<button type="button" class="btn btn-primary" id="stageBarNext" title="Next slide [→]"' + (state.presentingSlideIndex >= slides.length - 1 ? ' disabled' : '') + '>Next ' + icon('chevronRight', 'icon-sm') + '</button>' +
+      '</div>' +
+      '<div class="stage-bar-group">' +
+      '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" id="stageBarCastBadge" style="padding:5px 11px;font-size:12px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
+      '<button type="button" class="btn ' + (state.isCasting ? 'btn-danger' : 'btn-primary') + '" id="stageBarCastBtn" title="' + (state.isCasting ? 'Stop casting to TV' : 'Play (Cast to TV screen)') + '">' + (state.isCasting ? icon('x', 'icon-sm') + ' Stop' : icon('play', 'icon-sm') + ' Play') + '</button>' +
+      '<a href="' + escapeHtml(getAudienceScreenHref()) + '" target="abide_audience_screen" class="btn btn-secondary" id="stageBarAudienceBtn" title="Open full-screen lyrics on TV / 2nd monitor">' + icon('monitor', 'icon-sm') + ' TV Screen</a>' +
+      '<button type="button" class="btn ' + (isBlack ? 'btn-danger' : 'btn-secondary') + '" id="stageBarBlank" title="Black screen [B]">' + icon('eyeOff', 'icon-sm') + ' Black</button>' +
+      '<button type="button" class="btn ' + (isWhite ? 'btn-primary' : 'btn-secondary') + '" id="stageBarWhite" title="White screen [W]">White</button>' +
+      '<button type="button" class="btn ' + (isCleared ? 'btn-amber' : 'btn-secondary') + '" id="stageBarClear" title="Clear lyrics [C]">Clear</button>' +
+      '<button type="button" class="btn btn-secondary" id="stageBarFsBtn" title="Full Screen [F]">' + icon('maximize', 'icon-sm') + ' Full Screen</button>' +
+      '<button type="button" class="btn btn-ghost" id="stageBarExitBtn" title="Exit presenter view [Esc]">' + icon('x', 'icon-sm') + ' Exit</button>' +
+      '</div>' +
+      '</div>' +
+      '</div>';
+
+    html += buildStageDeckHtml(slides);
+    html += buildStageQuickStripHtml(slides);
+
+    html +=
+      '<div class="stage-hud" id="stageHud">' +
+      '<button type="button" class="stage-hud-btn" id="stagePrevBtn" title="Previous slide [←]"' + (state.presentingSlideIndex <= 0 ? ' disabled' : '') + '>' + icon('chevronLeft', 'icon-sm') + '</button>' +
+      '<button type="button" class="stage-hud-count tabular" id="stageHudCount" title="All slides [G]">' + (slides.length > 0 ? state.presentingSlideIndex + 1 : 0) + ' / ' + slides.length + '</button>' +
+      '<button type="button" class="stage-hud-btn" id="stageNextBtn" title="Next slide [→]"' + (state.presentingSlideIndex >= slides.length - 1 ? ' disabled' : '') + '>' + icon('chevronRight', 'icon-sm') + '</button>' +
+      '<button type="button" class="stage-hud-btn ' + (state.stageShowGrid ? 'active' : '') + '" id="stageGridBtn" title="All slides [G]">' + icon('grid', 'icon-sm') + '</button>' +
+      '<button type="button" class="stage-hud-btn ' + (isBlack ? 'active' : '') + '" id="stageBlankBtn" title="Black screen [B]">' + icon('eyeOff', 'icon-sm') + '</button>' +
+      '<button type="button" class="stage-hud-btn" id="stageHudFsBtn" title="Show slide deck [F]">' + icon('minimize', 'icon-sm') + '</button>' +
+      '<button type="button" class="stage-hud-btn" id="stageExitBtn" title="End slide show [Esc]">' + icon('x', 'icon-sm') + '</button>' +
+      '</div>' +
+      '</div>';
+
+    return html;
   }
 
   function openNewSongEditor() {
@@ -1838,11 +2556,17 @@
     on('newSongBtn', 'click', openNewSongEditor);
     on('emptyAddSongBtn', 'click', openNewSongEditor);
 
-    // Song cards (present vs open detail)
+    // Song cards & setlist rows (present vs open detail)
     document.querySelectorAll('[data-present-song]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         openPresenter(btn.getAttribute('data-present-song'));
+      });
+    });
+    document.querySelectorAll('[data-present-setlist-song]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openSetlistPresenter(state.selectedSetlistId, btn.getAttribute('data-present-setlist-song'));
       });
     });
     document.querySelectorAll('[data-open-song]').forEach(function (el) {
@@ -1917,14 +2641,7 @@
     });
 
     on('presentSetlistBtn', 'click', function () {
-      var sl = findSetlistById(state.selectedSetlistId);
-      if (!sl || !sl.items) return;
-      var firstSongItem = sl.items.find(function (it) { return it.type === 'song' && it.songId; });
-      if (firstSongItem) {
-        openPresenter(firstSongItem.songId);
-      } else {
-        showToast('Add a song to this setlist first');
-      }
+      openSetlistPresenter(state.selectedSetlistId);
     });
 
     on('exportChordPdfBtn', 'click', function () {
@@ -2443,19 +3160,27 @@
     on('qrBackdrop', 'click', function (e) {
       if (e.target.id === 'qrBackdrop') { state.showQrModal = false; render(); }
     });
+    document.querySelectorAll('[data-qr-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.qrMode = btn.getAttribute('data-qr-mode') || 'app';
+        state.qrUrlInput = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+        render();
+      });
+    });
     on('qrUrlInput', 'input', function (e) {
       state.qrUrlInput = e.target.value;
       render();
     });
     on('resetQrUrlBtn', 'click', function () {
-      state.qrUrlInput = getWebsiteShareUrl();
+      state.qrUrlInput = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
       render();
     });
     on('copyQrUrlBtn', 'click', function () {
-      var url = (state.qrUrlInput || '').trim() || getWebsiteShareUrl();
+      var fallback = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+      var url = (state.qrUrlInput || '').trim() || fallback;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(function () {
-          showToast('Website link copied');
+          showToast(state.qrMode === 'audience' ? 'Audience screen link copied' : 'Website link copied');
         }).catch(function () {
           showToast('Copy link: ' + url);
         });
@@ -2464,19 +3189,22 @@
       }
     });
     on('downloadQrPngBtn', 'click', function () {
-      var url = (state.qrUrlInput || '').trim() || getWebsiteShareUrl();
+      var fallback = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+      var url = (state.qrUrlInput || '').trim() || fallback;
       if (QR && QR.downloadPng(url, 'abide-worship-qr.png', 'ABIDE WORSHIP')) {
         showToast('Downloaded QR code PNG');
       }
     });
     on('downloadQrSvgBtn', 'click', function () {
-      var url = (state.qrUrlInput || '').trim() || getWebsiteShareUrl();
+      var fallback = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+      var url = (state.qrUrlInput || '').trim() || fallback;
       if (QR && QR.downloadSvg(url, 'abide-worship-qr.svg')) {
         showToast('Downloaded QR code SVG');
       }
     });
     on('shareQrBtn', 'click', function () {
-      var url = (state.qrUrlInput || '').trim() || getWebsiteShareUrl();
+      var fallback = state.qrMode === 'audience' ? getAudienceScreenShareUrl() : getWebsiteShareUrl();
+      var url = (state.qrUrlInput || '').trim() || fallback;
       navigator.share({
         title: 'ABIDE Worship',
         text: 'Open ABIDE Worship on your phone.',
@@ -2485,10 +3213,183 @@
     });
 
     // Presenter Console events
+    on('headerPlayScreenBtn', 'click', enterStageDisplay);
+    on('playOnScreenBtn', 'click', enterStageDisplay);
+    on('stageBarCastBtn', 'click', function (e) {
+      e.stopPropagation();
+      toggleCasting();
+    });
+    on('headerAudienceBtn', 'click', function () {
+      state.isCasting = true;
+      setTimeout(function () {
+        broadcastProjection();
+        render();
+      }, 200);
+    });
+    on('stageBarAudienceBtn', 'click', function (e) {
+      e.stopPropagation();
+      state.isCasting = true;
+      setTimeout(function () {
+        broadcastProjection();
+        syncStageDisplayInPlace();
+      }, 200);
+    });
     on('closePresenterBtn', 'click', function () {
+      state.isCasting = false;
+      broadcastProjection();
+      state.isStageDisplay = false;
+      state.stageFullScreenOnly = false;
+      state.stageShowGrid = false;
       state.presentingSongId = null;
+      state.presentingSetlistId = null;
       render();
     });
+    on('stageBarExitBtn', 'click', function (e) {
+      e.stopPropagation();
+      exitStageDisplay();
+    });
+    on('stageExitBtn', 'click', function (e) {
+      e.stopPropagation();
+      exitStageDisplay();
+    });
+    on('stageBarPrev', 'click', function (e) {
+      e.stopPropagation();
+      goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
+    });
+    on('stagePrevBtn', 'click', function (e) {
+      e.stopPropagation();
+      goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
+    });
+    on('stageBarNext', 'click', function (e) {
+      e.stopPropagation();
+      goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
+    });
+    on('stageNextBtn', 'click', function (e) {
+      e.stopPropagation();
+      goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
+    });
+    on('stageBarBlank', 'click', function (e) {
+      e.stopPropagation();
+      state.presenterIsBlank = !state.presenterIsBlank;
+      state.presenterIsWhite = false;
+      broadcastProjection();
+      syncStageDisplayInPlace();
+    });
+    on('stageBarWhite', 'click', function (e) {
+      e.stopPropagation();
+      state.presenterIsWhite = !state.presenterIsWhite;
+      state.presenterIsBlank = false;
+      broadcastProjection();
+      syncStageDisplayInPlace();
+    });
+    on('stageBarClear', 'click', function (e) {
+      e.stopPropagation();
+      state.presenterIsCleared = !state.presenterIsCleared;
+      broadcastProjection();
+      syncStageDisplayInPlace();
+    });
+    on('stageBarFsBtn', 'click', function (e) {
+      e.stopPropagation();
+      toggleStageFullscreen();
+    });
+    on('stageHudFsBtn', 'click', function (e) {
+      e.stopPropagation();
+      toggleStageFullscreen();
+    });
+    on('stageHudCount', 'click', function (e) {
+      e.stopPropagation();
+      state.stageShowGrid = !state.stageShowGrid;
+      syncStageDisplayInPlace();
+    });
+    on('stageGridBtn', 'click', function (e) {
+      e.stopPropagation();
+      state.stageShowGrid = !state.stageShowGrid;
+      syncStageDisplayInPlace();
+    });
+    on('stageBlankBtn', 'click', function (e) {
+      e.stopPropagation();
+      state.presenterIsBlank = !state.presenterIsBlank;
+      state.presenterIsWhite = false;
+      broadcastProjection();
+      syncStageDisplayInPlace();
+    });
+    on('stageHud', 'click', function (e) {
+      e.stopPropagation();
+      pokeStageHud();
+    });
+    on('stageQuickStrip', 'click', function (e) {
+      e.stopPropagation();
+      pokeStageHud();
+    });
+    document.querySelectorAll('[data-stage-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-stage-jump'), 10) || 0;
+        goToPresentationSlide(idx, idx > state.presentingSlideIndex ? 'next' : 'prev');
+      });
+    });
+    document.querySelectorAll('[data-stage-strip-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-stage-strip-jump'), 10) || 0;
+        state.stageShowGrid = false;
+        goToPresentationSlide(idx, idx > state.presentingSlideIndex ? 'next' : 'prev');
+      });
+    });
+
+    var stageOverlayEl = document.getElementById('stageDisplayOverlay');
+    if (stageOverlayEl) {
+      stageOverlayEl.addEventListener('mousemove', pokeStageHud);
+      stageOverlayEl.addEventListener('touchstart', pokeStageHud, { passive: true });
+    }
+
+    var stageCanvasEl = document.getElementById('stageDisplayCanvas');
+    if (stageCanvasEl) {
+      var touchStartX = null;
+      var touchStartY = null;
+      var skipNextStageClick = false;
+      stageCanvasEl.addEventListener('touchstart', function (e) {
+        pokeStageHud();
+        if (e.touches && e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      stageCanvasEl.addEventListener('touchend', function (e) {
+        if (touchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        var dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartX = null;
+        touchStartY = null;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          skipNextStageClick = true;
+          if (dx < 0) {
+            goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
+          } else {
+            goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
+          }
+        }
+      }, { passive: true });
+      stageCanvasEl.addEventListener('click', function (e) {
+        if (skipNextStageClick) {
+          skipNextStageClick = false;
+          return;
+        }
+        if (state.stageShowGrid) {
+          state.stageShowGrid = false;
+          syncStageDisplayInPlace();
+          return;
+        }
+        var rect = e.currentTarget.getBoundingClientRect();
+        var clickX = e.clientX - rect.left;
+        if (clickX < rect.width * 0.22) {
+          goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
+        } else {
+          goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
+        }
+      });
+    }
+
     on('toggleSettingsDrawerBtn', 'click', function () {
       state.showPresenterSettings = !state.showPresenterSettings;
       render();
@@ -2499,6 +3400,7 @@
     });
     on('toggleBlankBtn', 'click', function () {
       state.presenterIsBlank = !state.presenterIsBlank;
+      state.presenterIsWhite = false;
       broadcastProjection();
       render();
     });
@@ -2508,30 +3410,15 @@
       render();
     });
     on('prevSlideBtn', 'click', function () {
-      if (state.presentingSlideIndex > 0) {
-        state.presentingSlideIndex -= 1;
-        state.presenterIsCleared = false;
-        broadcastProjection();
-        render();
-      }
+      goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
     });
     on('nextSlideBtn', 'click', function () {
-      var song = findSongById(state.presentingSongId);
-      if (!song) return;
-      var slides = Slides.buildSlidesForSong(song, state.presentationSettings);
-      if (state.presentingSlideIndex < slides.length - 1) {
-        state.presentingSlideIndex += 1;
-        state.presenterIsCleared = false;
-        broadcastProjection();
-        render();
-      }
+      goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
     });
     document.querySelectorAll('[data-jump-slide]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.presentingSlideIndex = parseInt(btn.getAttribute('data-jump-slide'), 10) || 0;
-        state.presenterIsCleared = false;
-        broadcastProjection();
-        render();
+        var idx = parseInt(btn.getAttribute('data-jump-slide'), 10) || 0;
+        goToPresentationSlide(idx, idx > state.presentingSlideIndex ? 'next' : 'prev');
       });
     });
 
@@ -2740,44 +3627,73 @@
      Global Keyboard Hotkeys for Presenter Console
      -------------------------------------------------------------------------- */
   window.addEventListener('keydown', function (e) {
-    if (!state.presentingSongId) return;
+    if (!state.presentingSongId && !state.presentingSetlistId) return;
     var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-    var song = findSongById(state.presentingSongId);
-    if (!song) return;
-    var slides = Slides.buildSlidesForSong(song, state.presentationSettings);
+    var deck = getActivePresentationDeck();
+    if (!deck.slides || deck.slides.length === 0) return;
 
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') {
       e.preventDefault();
-      if (state.presentingSlideIndex < slides.length - 1) {
-        state.presentingSlideIndex += 1;
-        state.presenterIsCleared = false;
-        broadcastProjection();
-        render();
-      }
-    } else if (e.key === 'ArrowLeft' || e.key === 'Backspace' || e.key === 'PageUp') {
+      goToPresentationSlide(state.presentingSlideIndex + 1, 'next');
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'Backspace' || e.key === 'PageUp') {
       e.preventDefault();
-      if (state.presentingSlideIndex > 0) {
-        state.presentingSlideIndex -= 1;
-        state.presenterIsCleared = false;
-        broadcastProjection();
-        render();
-      }
+      goToPresentationSlide(state.presentingSlideIndex - 1, 'prev');
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goToPresentationSlide(0, 'prev');
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goToPresentationSlide(deck.slides.length - 1, 'next');
     } else if (e.key === 'b' || e.key === 'B') {
       e.preventDefault();
       state.presenterIsBlank = !state.presenterIsBlank;
+      state.presenterIsWhite = false;
       broadcastProjection();
-      render();
+      if (state.isStageDisplay) syncStageDisplayInPlace(); else render();
+    } else if (e.key === 'w' || e.key === 'W') {
+      e.preventDefault();
+      state.presenterIsWhite = !state.presenterIsWhite;
+      state.presenterIsBlank = false;
+      broadcastProjection();
+      if (state.isStageDisplay) syncStageDisplayInPlace(); else render();
     } else if (e.key === 'c' || e.key === 'C') {
       e.preventDefault();
       state.presenterIsCleared = !state.presenterIsCleared;
       broadcastProjection();
-      render();
+      if (state.isStageDisplay) syncStageDisplayInPlace(); else render();
+    } else if ((e.key === 'g' || e.key === 'G') && state.isStageDisplay && state.stageFullScreenOnly) {
+      e.preventDefault();
+      state.stageShowGrid = !state.stageShowGrid;
+      syncStageDisplayInPlace();
+    } else if ((e.key === 'f' || e.key === 'F') && state.isStageDisplay) {
+      e.preventDefault();
+      toggleStageFullscreen();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      state.presentingSongId = null;
-      render();
+      if (state.stageShowGrid) {
+        state.stageShowGrid = false;
+        syncStageDisplayInPlace();
+      } else if (state.isStageDisplay && state.stageFullScreenOnly) {
+        toggleStageFullscreen();
+      } else if (state.isStageDisplay) {
+        exitStageDisplay();
+      } else {
+        state.isCasting = false;
+        broadcastProjection();
+        state.presentingSongId = null;
+        state.presentingSetlistId = null;
+        render();
+      }
+    }
+  });
+
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && state.isStageDisplay && state.stageFullScreenOnly) {
+      state.stageFullScreenOnly = false;
+      state.stageShowGrid = false;
+      syncStageDisplayInPlace();
     }
   });
 
@@ -2787,7 +3703,7 @@
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('./sw.js')
         .then(function () {
           state.offlineReady = true;
         })
@@ -2815,7 +3731,10 @@
   if (Storage.projectionChannel) {
     Storage.projectionChannel.onmessage = function (ev) {
       if (ev.data && ev.data.type === 'projector_ready') {
+        state.audienceConnected = true;
         broadcastProjection();
+        var lbl = document.getElementById('castingViewerLabel');
+        if (lbl) lbl.textContent = getCastingSubLabel();
       }
     };
   }

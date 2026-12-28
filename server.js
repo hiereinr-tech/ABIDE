@@ -217,6 +217,100 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+const liveProjectionStore = new Map();
+const liveProjectionClients = new Map();
+
+function pushLiveProjectionEvent(deviceId, snapshot) {
+  const listeners = liveProjectionClients.get(deviceId);
+  if (!listeners || listeners.size === 0) return;
+  const payload = `data: ${JSON.stringify(snapshot)}\n\n`;
+  for (const clientRes of listeners) {
+    try {
+      clientRes.write(payload);
+    } catch {}
+  }
+}
+
+app.get('/api/live-projection', (req, res) => {
+  const safeId = sanitizeDeviceId(extractDeviceId(req));
+  const snapshot = liveProjectionStore.get(safeId) || null;
+  res.json({ deviceId: safeId, snapshot });
+});
+
+app.get('/api/live-projection/stream', (req, res) => {
+  const safeId = sanitizeDeviceId(extractDeviceId(req));
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  let clients = liveProjectionClients.get(safeId);
+  if (!clients) {
+    clients = new Set();
+    liveProjectionClients.set(safeId, clients);
+  }
+  clients.add(res);
+
+  const current = liveProjectionStore.get(safeId);
+  if (current) {
+    try {
+      res.write(`data: ${JSON.stringify(current)}\n\n`);
+    } catch {}
+  }
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {}
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    const set = liveProjectionClients.get(safeId);
+    if (set) {
+      set.delete(res);
+      if (set.size === 0) liveProjectionClients.delete(safeId);
+    }
+  });
+});
+
+app.post('/api/live-projection', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const safeId = sanitizeDeviceId(extractDeviceId(req));
+  const prev = liveProjectionStore.get(safeId);
+  const { paths, db } = getDeviceDB(safeId);
+  const bgUpdatedAt = db.backgroundImageMeta ? Number(db.backgroundImageMeta.updatedAt) || 0 : 0;
+  const cleanSettings = body.settings && typeof body.settings === 'object' ? { ...body.settings } : {};
+  delete cleanSettings.backgroundImage;
+
+  const snapshot = {
+    type: 'projection_update',
+    deviceId: safeId,
+    isCasting: body.isCasting !== false,
+    slide: body.slide || null,
+    settings: cleanSettings,
+    isBlank: Boolean(body.isBlank),
+    isWhite: Boolean(body.isWhite),
+    isCleared: Boolean(body.isCleared),
+    slideDir: typeof body.slideDir === 'string' ? body.slideDir : 'fade',
+    hasBackgroundImage: Boolean(body.hasBackgroundImage || (db.backgroundImageMeta && db.backgroundImageMeta.fileName)),
+    bgUpdatedAt: bgUpdatedAt,
+    seq: (prev ? prev.seq : 0) + 1,
+    updatedAt: Date.now(),
+  };
+
+  if (paths && !snapshot.hasBackgroundImage) {
+    snapshot.hasBackgroundImage = false;
+  }
+
+  liveProjectionStore.set(safeId, snapshot);
+  pushLiveProjectionEvent(safeId, snapshot);
+  const viewerCount = liveProjectionClients.has(safeId) ? liveProjectionClients.get(safeId).size : 0;
+  res.json({ ok: true, seq: snapshot.seq, viewerCount });
+});
+
 // List all devices that have their own separate saver file
 app.get('/api/devices', (req, res) => {
   res.json({

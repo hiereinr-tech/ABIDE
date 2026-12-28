@@ -1,24 +1,24 @@
 // Pure JavaScript Service Worker for ABIDE Worship (Offline-First)
-const CACHE_NAME = 'abide-offline-v17';
+const CACHE_NAME = 'abide-offline-v24';
 const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/styles.css',
-  '/manifest.webmanifest',
-  '/icon.svg',
-  '/logo.svg',
-  '/apple-touch-icon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-512x512.png',
-  '/js/transposer.js',
-  '/js/songs-data.js',
-  '/js/slide-builder.js',
-  '/js/pdf-export.js',
-  '/js/qr-lib.js',
-  '/js/qr.js',
-  '/js/storage.js',
-  '/js/app.js',
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.webmanifest',
+  './icon.svg',
+  './logo.svg',
+  './apple-touch-icon.png',
+  './pwa-192x192.png',
+  './pwa-512x512.png',
+  './pwa-maskable-512x512.png',
+  './js/transposer.js',
+  './js/songs-data.js',
+  './js/slide-builder.js',
+  './js/pdf-export.js',
+  './js/qr-lib.js',
+  './js/qr.js',
+  './js/storage.js',
+  './js/app.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // Never cache live sync API calls
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.includes('/api/')) {
     return;
   }
 
@@ -58,10 +58,10 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
