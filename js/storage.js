@@ -265,11 +265,36 @@
     }
   }
 
+  function ensureSongChords(songs) {
+    if (!Array.isArray(songs)) return [];
+    return songs.map(function (song) {
+      if (!song || !Array.isArray(song.sections)) return song;
+      var songKey = song.defaultKey || 'G';
+      var modified = false;
+      var newSections = song.sections.map(function (sec, idx) {
+        var txt = sec.rawText || '';
+        if (txt.trim() && txt.indexOf('[') === -1 && typeof global.SanctuaryTransposer !== 'undefined' && typeof global.SanctuaryTransposer.autoAddChordsToRawText === 'function') {
+          modified = true;
+          return Object.assign({}, sec, {
+            rawText: global.SanctuaryTransposer.autoAddChordsToRawText(txt, songKey, sec.type, idx)
+          });
+        }
+        return sec;
+      });
+      if (modified) {
+        return Object.assign({}, song, { sections: newSections });
+      }
+      return song;
+    });
+  }
+
   function getLocalSongsFromStorage() {
     try {
       var cached = localStorage.getItem('sanctuary_songs');
       if (cached) {
-        return stripSeedSongsOnce(JSON.parse(cached)).list;
+        var parsed = JSON.parse(cached);
+        var stripped = stripSeedSongsOnce(parsed).list;
+        return ensureSongChords(stripped);
       }
       localStorage.setItem('sanctuary_songs', '[]');
       localStorage.setItem('abide_cleared_seed_songs_v1', '1');
@@ -289,21 +314,22 @@
           request.onsuccess = function () {
             var results = Array.isArray(request.result) ? request.result : [];
             var cleaned = stripSeedSongsOnce(results);
+            var finalSongs = ensureSongChords(cleaned.list);
             if (cleaned.changed) {
-              saveLocalSongs(cleaned.list).then(function () {
-                resolve(cleaned.list);
+              saveLocalSongs(finalSongs).then(function () {
+                resolve(finalSongs);
               });
             } else {
-              resolve(cleaned.list);
+              resolve(finalSongs);
             }
           };
           request.onerror = function () {
-            resolve(getLocalSongsFromStorage());
+            resolve(ensureSongChords(getLocalSongsFromStorage()));
           };
         });
       })
       .catch(function () {
-        return getLocalSongsFromStorage();
+        return ensureSongChords(getLocalSongsFromStorage());
       });
   }
 

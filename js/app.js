@@ -1360,9 +1360,12 @@
       }
     }
 
-    (song.sections || []).forEach(function (sec) {
+    (song.sections || []).forEach(function (sec, idx) {
       html += '<div class="song-section-block"><div class="section-heading">' + escapeHtml(sec.name) + '</div>';
       var text = sec.rawText || '';
+      if (text.trim() && text.indexOf('[') === -1) {
+        text = Transposer.autoAddChordsToRawText(text, song.defaultKey || 'G', sec.type, idx);
+      }
       if (key !== song.defaultKey) {
         text = Transposer.transposeRawText(text, song.defaultKey, key);
       }
