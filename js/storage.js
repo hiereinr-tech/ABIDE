@@ -189,23 +189,93 @@
       });
   }
 
-  function getDefaultSongs() {
-    return global.SanctuaryData ? global.SanctuaryData.DEFAULT_SONGS.slice() : [];
+  var SEED_SONG_IDS = [
+    'song-way-maker',
+    'song-goodness-of-god',
+    'song-10000-reasons',
+    'song-amazing-grace',
+    'song-how-great-is-our-god',
+    'song-build-my-life',
+    'song-living-hope',
+    'song-what-a-beautiful-name',
+    'song-great-are-you-lord',
+    'song-holy-forever',
+    'song-in-christ-alone',
+    'song-king-of-kings',
+    'song-cornerstone',
+    'song-how-great-thou-art',
+    'song-it-is-well',
+  ];
+  var SEED_SETLIST_IDS = ['setlist-sunday-morning'];
+
+  function isUntouchedSeedSong(song) {
+    if (!song || SEED_SONG_IDS.indexOf(song.id) === -1) return false;
+    var created = Number(song.createdAt) || 0;
+    var updated = Number(song.updatedAt) || 0;
+    return created > 0 && created <= 1710000020000 && updated === created;
   }
 
-  function getDefaultSetlists() {
-    return global.SanctuaryData ? global.SanctuaryData.DEFAULT_SETLISTS.slice() : [];
+  function stripSeedSongsOnce(songs) {
+    var list = Array.isArray(songs) ? songs : [];
+    try {
+      if (localStorage.getItem('abide_cleared_seed_songs_v1') === '1') {
+        return { list: list, changed: false };
+      }
+      var changed = false;
+      var filtered = list.filter(function (s) {
+        if (isUntouchedSeedSong(s)) {
+          changed = true;
+          markPendingDeletion('song', s.id);
+          return false;
+        }
+        return true;
+      });
+      localStorage.setItem('abide_cleared_seed_songs_v1', '1');
+      if (changed) {
+        try { localStorage.setItem('sanctuary_songs', JSON.stringify(filtered)); } catch (e) {}
+      }
+      return { list: filtered, changed: changed };
+    } catch (e) {
+      return { list: list, changed: false };
+    }
+  }
+
+  function stripSeedSetlistsOnce(setlists) {
+    var list = Array.isArray(setlists) ? setlists : [];
+    try {
+      if (localStorage.getItem('abide_cleared_seed_setlists_v1') === '1') {
+        return { list: list, changed: false };
+      }
+      var changed = false;
+      var filtered = list.filter(function (sl) {
+        if (sl && SEED_SETLIST_IDS.indexOf(sl.id) !== -1) {
+          changed = true;
+          markPendingDeletion('setlist', sl.id);
+          return false;
+        }
+        return true;
+      });
+      localStorage.setItem('abide_cleared_seed_setlists_v1', '1');
+      if (changed) {
+        try { localStorage.setItem('sanctuary_setlists', JSON.stringify(filtered)); } catch (e) {}
+      }
+      return { list: filtered, changed: changed };
+    } catch (e) {
+      return { list: list, changed: false };
+    }
   }
 
   function getLocalSongsFromStorage() {
     try {
       var cached = localStorage.getItem('sanctuary_songs');
-      if (cached) return JSON.parse(cached);
-      var defaults = getDefaultSongs();
-      localStorage.setItem('sanctuary_songs', JSON.stringify(defaults));
-      return defaults;
+      if (cached) {
+        return stripSeedSongsOnce(JSON.parse(cached)).list;
+      }
+      localStorage.setItem('sanctuary_songs', '[]');
+      localStorage.setItem('abide_cleared_seed_songs_v1', '1');
+      return [];
     } catch (e) {
-      return getDefaultSongs();
+      return [];
     }
   }
 
@@ -217,14 +287,14 @@
           var store = tx.objectStore('songs');
           var request = store.getAll();
           request.onsuccess = function () {
-            var results = request.result;
-            if (!results || results.length === 0) {
-              var defaults = getDefaultSongs();
-              saveLocalSongs(defaults).then(function () {
-                resolve(defaults);
+            var results = Array.isArray(request.result) ? request.result : [];
+            var cleaned = stripSeedSongsOnce(results);
+            if (cleaned.changed) {
+              saveLocalSongs(cleaned.list).then(function () {
+                resolve(cleaned.list);
               });
             } else {
-              resolve(results);
+              resolve(cleaned.list);
             }
           };
           request.onerror = function () {
@@ -301,12 +371,14 @@
   function getLocalSetlistsFromStorage() {
     try {
       var cached = localStorage.getItem('sanctuary_setlists');
-      if (cached) return JSON.parse(cached);
-      var defaults = getDefaultSetlists();
-      localStorage.setItem('sanctuary_setlists', JSON.stringify(defaults));
-      return defaults;
+      if (cached) {
+        return stripSeedSetlistsOnce(JSON.parse(cached)).list;
+      }
+      localStorage.setItem('sanctuary_setlists', '[]');
+      localStorage.setItem('abide_cleared_seed_setlists_v1', '1');
+      return [];
     } catch (e) {
-      return getDefaultSetlists();
+      return [];
     }
   }
 
@@ -318,14 +390,14 @@
           var store = tx.objectStore('setlists');
           var request = store.getAll();
           request.onsuccess = function () {
-            var results = request.result;
-            if (!results || results.length === 0) {
-              var defaults = getDefaultSetlists();
-              saveLocalSetlists(defaults).then(function () {
-                resolve(defaults);
+            var results = Array.isArray(request.result) ? request.result : [];
+            var cleaned = stripSeedSetlistsOnce(results);
+            if (cleaned.changed) {
+              saveLocalSetlists(cleaned.list).then(function () {
+                resolve(cleaned.list);
               });
             } else {
-              resolve(results);
+              resolve(cleaned.list);
             }
           };
           request.onerror = function () {

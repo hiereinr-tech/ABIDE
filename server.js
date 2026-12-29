@@ -112,16 +112,15 @@ function getDeviceDB(rawDeviceId) {
 
   let parsed = readJsonFileSafe(paths.dbFile);
   if (!parsed && !paths.isDefault) {
-    // Seed new device cleanly without touching or sharing writes with base DB
-    const baseParsed = readJsonFileSafe(BASE_DB_FILE);
+    // Start each new device with an empty library so the user adds their own music
     parsed = {
       deviceId: paths.deviceId,
       deviceName: '',
       createdAt: Date.now(),
       serverRevision: 1,
       lastUpdated: Date.now(),
-      songs: Array.isArray(baseParsed && baseParsed.songs) ? baseParsed.songs : [],
-      setlists: Array.isArray(baseParsed && baseParsed.setlists) ? baseParsed.setlists : [],
+      songs: [],
+      setlists: [],
       deletedSongs: {},
       deletedSetlists: {},
       presentationSettings: null,

@@ -1,0 +1,69 @@
+{
+  "deviceId": "dev-my7g4n3k-hkvd9o",
+  "deviceName": "Windows PC",
+  "createdAt": 1798509774399,
+  "serverRevision": 2,
+  "lastUpdated": 1798509774399,
+  "songs": [],
+  "setlists": [
+    {
+      "id": "setlist-1798466045546",
+      "name": "sunday",
+      "date": "2027-01-03",
+      "serviceType": "Afternoon Service",
+      "items": [
+        {
+          "id": "item-1798466054489-ab95",
+          "type": "song",
+          "title": "King of Kings",
+          "songId": "song-king-of-kings",
+          "targetKey": "D",
+          "durationMinutes": 5
+        },
+        {
+          "id": "item-1798466060457-gbgq",
+          "type": "song",
+          "title": "Goodness of God",
+          "songId": "song-goodness-of-god",
+          "targetKey": "Ab",
+          "durationMinutes": 5
+        },
+        {
+          "id": "item-1798470027136-9rvmn",
+          "type": "song",
+          "title": "How Great Is Our God",
+          "songId": "song-how-great-is-our-god",
+          "targetKey": "G",
+          "durationMinutes": 5
+        }
+      ],
+      "createdAt": 1798466045546,
+      "updatedAt": 1798470517629,
+      "theme": ""
+    }
+  ],
+  "deletedSongs": {},
+  "deletedSetlists": {},
+  "presentationSettings": {
+    "fontSize": 54,
+    "fontFamily": "display",
+    "textAlign": "center",
+    "uppercase": false,
+    "textShadow": false,
+    "lineSpacing": "normal",
+    "theme": "warm-candle",
+    "backgroundMode": "image",
+    "customBgColor": "#1e3a8a",
+    "gradientStart": "#1e1b4b",
+    "gradientEnd": "#0f766e",
+    "gradientDirection": "to-br",
+    "backgroundDim": 35,
+    "backgroundBlur": 0,
+    "textColor": "#fecde2",
+    "maxLinesPerSlide": 4,
+    "showSectionBadge": true,
+    "showSongTitle": true
+  },
+  "presentationSettingsUpdatedAt": 1798474981376,
+  "backgroundImageMeta": null
+}

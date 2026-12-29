@@ -1275,6 +1275,10 @@ html.light .theme-toggle-btn {
   overflow-y: auto;
 }
 
+.modal-backdrop.is-top {
+  z-index: 98;
+}
+
 .modal-card {
   width: 100%;
   max-width: 820px;

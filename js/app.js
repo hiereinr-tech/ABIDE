@@ -476,6 +476,7 @@
 
     // Song Edit / Create modal
     editingSong: null,
+    editingSlide: null,
 
     // Setlist Modals
     showSetlistFormModal: false,
@@ -562,7 +563,10 @@
             var lines = contentLines.length > 0 ? [titleText].concat(contentLines).slice(0, 5) : [titleText];
             deckSlides.push({
               songId: item.id,
+              setlistItemId: item.id,
               songTitle: titleText,
+              itemTitle: titleText,
+              itemContent: String(item.content || ''),
               sectionName: (item.type || 'Note').charAt(0).toUpperCase() + (item.type || 'Note').slice(1),
               sectionType: item.type || 'liturgy',
               isTitleSlide: contentLines.length === 0,
@@ -764,11 +768,11 @@
       state.hasPending = Storage.hasPendingChanges();
       state.lastSyncTime = Storage.getLastSyncTime();
       if (result.success) {
-        if (Array.isArray(result.songs) && result.songs.length > 0) state.songs = result.songs;
-        if (Array.isArray(result.setlists) && result.setlists.length > 0) {
+        if (Array.isArray(result.songs)) state.songs = result.songs;
+        if (Array.isArray(result.setlists)) {
           state.setlists = result.setlists;
           if (!state.selectedSetlistId || !findSetlistById(state.selectedSetlistId)) {
-            state.selectedSetlistId = state.setlists[0].id;
+            state.selectedSetlistId = state.setlists.length > 0 ? state.setlists[0].id : null;
           }
         }
         if (result.presentationSettings && typeof result.presentationSettings === 'object') {
@@ -921,13 +925,14 @@
       '</div>';
 
     if (filtered.length === 0) {
+      var noSongsYet = state.songs.length === 0;
       html +=
         '<div class="empty-state">' +
         icon('music', 'icon-lg') +
-        '<h3>No worship songs match your search</h3>' +
-        '<p>Try a different lyric phrase, clear your filters, or add a new song to your church library.</p>' +
+        '<h3>' + (noSongsYet ? 'Your song library is empty' : 'No worship songs match your search') + '</h3>' +
+        '<p>' + (noSongsYet ? 'Add your own songs with lyrics and chords to start building your library and presentation slides.' : 'Try a different lyric phrase, clear your filters, or add a new song to your church library.') + '</p>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
-        '<button type="button" class="btn btn-secondary" id="emptyResetBtn">Clear Filters</button>' +
+        (noSongsYet ? '' : '<button type="button" class="btn btn-secondary" id="emptyResetBtn">Clear Filters</button>') +
         '<button type="button" class="btn btn-primary" id="emptyAddSongBtn">' + icon('plus', 'icon-sm') + ' Add Song</button>' +
         '</div>' +
         '</div>';
@@ -1448,8 +1453,9 @@
     if (!draft) return '';
     var isNew = !findSongById(draft.id);
 
+    var isPresentingNow = Boolean(state.presentingSongId || state.presentingSetlistId);
     var html =
-      '<div class="modal-backdrop" id="songEditBackdrop">' +
+      '<div class="modal-backdrop' + (isPresentingNow ? ' is-top' : '') + '" id="songEditBackdrop">' +
       '<div class="modal-card">' +
       '<div class="modal-header">' +
       '<h2>' + (isNew ? 'Add New Worship Song' : 'Edit Song') + '</h2>' +
@@ -1660,6 +1666,41 @@
     );
   }
 
+  function renderSlideEditModal() {
+    var ed = state.editingSlide;
+    if (!ed) return '';
+    var isTitle = ed.kind === 'song-title';
+    var isSetlistItem = ed.kind === 'setlist-item';
+
+    return (
+      '<div class="modal-backdrop is-top" id="slideEditBackdrop">' +
+      '<div class="modal-card modal-sm">' +
+      '<div class="modal-header">' +
+      '<h3>' + (isTitle ? 'Edit Title Slide' : isSetlistItem ? 'Edit Service Slide' : 'Edit Slide Text') + '</h3>' +
+      '<button type="button" class="btn btn-ghost" id="closeSlideEditBtn" aria-label="Close">' + icon('x', 'icon') + '</button>' +
+      '</div>' +
+      '<form id="slideEditForm" class="modal-body">' +
+      (isTitle
+        ? '<div class="form-field"><label for="slideEditTitle">Song Title *</label><input type="text" required class="input" id="slideEditTitle" value="' + escapeHtml(ed.title || '') + '" placeholder="Song title" /></div>'
+        : isSetlistItem
+        ? '<div class="form-field"><label for="slideEditTitle">Slide Title *</label><input type="text" required class="input" id="slideEditTitle" value="' + escapeHtml(ed.title || '') + '" placeholder="e.g. Opening Prayer" /></div>' +
+          '<div class="form-field"><label for="slideEditText">Slide Text</label><textarea rows="5" class="textarea" id="slideEditText" placeholder="Enter text to show on this slide...">' + escapeHtml(ed.text || '') + '</textarea></div>'
+        : '<div class="form-field"><label for="slideEditSection">Section Label</label><input type="text" class="input" id="slideEditSection" value="' + escapeHtml(ed.sectionName || '') + '" placeholder="Verse 1, Chorus..." /></div>' +
+          '<div class="form-field"><label for="slideEditText">Slide Lyrics (one line per row)</label><textarea rows="6" class="textarea" id="slideEditText" placeholder="Type the lines shown on this slide...">' + escapeHtml(ed.text || '') + '</textarea></div>' +
+          '<div style="font-size:11px;color:var(--text-muted)">Updates this slide live on your screen and TV.</div>') +
+      '<div class="modal-footer" style="padding:12px 0 0;justify-content:space-between;flex-wrap:wrap">' +
+      (ed.songId && !isSetlistItem
+        ? '<button type="button" class="btn btn-ghost" id="slideEditFullSongBtn">' + icon('edit', 'icon-sm') + ' Edit Full Song</button>'
+        : '<span></span>') +
+      '<div style="display:flex;gap:8px">' +
+      '<button type="button" class="btn btn-secondary" id="cancelSlideEditBtn">Cancel</button>' +
+      '<button type="submit" class="btn btn-primary">' + icon('check', 'icon-sm') + ' Save Slide</button>' +
+      '</div>' +
+      '</div>' +
+      '</form></div></div>'
+    );
+  }
+
   /* --------------------------------------------------------------------------
      Presenter Mode Console (Container-Query Proportional Scaling + Editable Backgrounds)
      -------------------------------------------------------------------------- */
@@ -1699,6 +1740,7 @@
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
       '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" style="padding:5px 12px;font-size:12px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
       '<button type="button" class="btn btn-primary" id="headerPlayScreenBtn">' + icon('play', 'icon-sm') + ' Play</button>' +
+      '<button type="button" class="btn btn-secondary" id="headerEditSlideBtn" title="Edit slide text [E]">' + icon('edit', 'icon-sm') + '<span class="desktop-label">Edit Text</span></button>' +
       '<a href="' + escapeHtml(getAudienceScreenHref()) + '" target="abide_audience_screen" class="btn btn-secondary" id="headerAudienceBtn" title="Open full-screen lyrics on your TV or 2nd monitor">' + icon('monitor', 'icon-sm') + '<span class="desktop-label">TV Screen</span></a>' +
       '<button type="button" class="btn ' + (state.showPresenterSettings ? 'btn-primary' : 'btn-secondary') + '" id="toggleSettingsDrawerBtn">' + icon('sliders', 'icon-sm') + '<span class="desktop-label">Background &amp; Display</span></button>' +
       '<button type="button" class="btn btn-secondary" id="closePresenterBtn">' + icon('x', 'icon-sm') + ' Close</button>' +
@@ -1946,6 +1988,7 @@
     html += renderQrModal();
     html += renderPresenterOverlay();
     html += renderStageDisplayOverlay();
+    html += renderSlideEditModal();
 
     app.innerHTML = html;
     bindEvents();
@@ -2044,6 +2087,198 @@
       syncStageDisplayInPlace();
     } else {
       render();
+    }
+  }
+
+  function openSlideEditor(targetIndex) {
+    var deck = getActivePresentationDeck();
+    if (!deck.slides || deck.slides.length === 0) return;
+    var idx = typeof targetIndex === 'number'
+      ? Math.max(0, Math.min(deck.slides.length - 1, targetIndex))
+      : state.presentingSlideIndex;
+    var slide = deck.slides[idx] || deck.slides[0];
+    if (!slide) return;
+
+    var song = slide.songId ? findSongById(slide.songId) : null;
+    if (song) {
+      if (slide.isTitleSlide) {
+        state.editingSlide = {
+          slideIndex: idx,
+          kind: 'song-title',
+          songId: song.id,
+          setlistId: state.presentingSetlistId || null,
+          setlistItemId: slide.setlistItemId || null,
+          title: song.title || '',
+          sectionName: 'Title',
+          text: '',
+        };
+      } else {
+        state.editingSlide = {
+          slideIndex: idx,
+          kind: 'song-lyric',
+          songId: song.id,
+          sectionId: slide.sectionId || null,
+          sectionName: slide.sectionName || '',
+          lineStart: Number(slide.lineStart) || 0,
+          lineCount: Number(slide.lineCount) || (slide.lines ? slide.lines.length : 0),
+          text: (slide.lines || []).join('\n'),
+          title: song.title || '',
+        };
+      }
+    } else if (state.presentingSetlistId) {
+      var sl = findSetlistById(state.presentingSetlistId);
+      var itemId = slide.setlistItemId || slide.songId;
+      var item = sl && sl.items
+        ? sl.items.find(function (it) { return it.id === itemId; })
+        : null;
+      if (!item) return;
+      state.editingSlide = {
+        slideIndex: idx,
+        kind: 'setlist-item',
+        setlistId: sl.id,
+        setlistItemId: item.id,
+        title: item.title || '',
+        text: item.content || '',
+      };
+    } else {
+      return;
+    }
+
+    render();
+    setTimeout(function () {
+      var focusEl = document.getElementById('slideEditText') || document.getElementById('slideEditTitle');
+      if (focusEl) {
+        focusEl.focus();
+        if (typeof focusEl.setSelectionRange === 'function') {
+          var len = focusEl.value.length;
+          focusEl.setSelectionRange(len, len);
+        }
+      }
+    }, 20);
+  }
+
+  function replaceSectionSlideLines(rawText, lineStart, lineCount, newLines) {
+    var rawLines = String(rawText || '').split('\n');
+    var cleanIndices = [];
+    for (var i = 0; i < rawLines.length; i++) {
+      var clean = Transposer.stripChordsFromText(rawLines[i]).trim();
+      if (clean.length > 0) cleanIndices.push(i);
+    }
+    var edited = newLines.map(function (l) { return l.trim(); }).filter(Boolean);
+    if (cleanIndices.length === 0) {
+      return edited.join('\n');
+    }
+    var startClean = Math.max(0, Math.min(cleanIndices.length - 1, lineStart));
+    var endClean = Math.max(startClean, Math.min(cleanIndices.length - 1, startClean + Math.max(1, lineCount) - 1));
+    var rawStart = cleanIndices[startClean];
+    var rawEnd = cleanIndices[endClean];
+    var before = rawLines.slice(0, rawStart);
+    var after = rawLines.slice(rawEnd + 1);
+    return before.concat(edited).concat(after).join('\n');
+  }
+
+  function saveSlideEditForm() {
+    var ed = state.editingSlide;
+    if (!ed) return;
+
+    if (ed.kind === 'song-title') {
+      var titleInput = document.getElementById('slideEditTitle');
+      var nextTitle = titleInput ? titleInput.value.trim() : '';
+      if (!nextTitle) return;
+      var song = findSongById(ed.songId);
+      if (!song) return;
+      var updatedTitleSong = Object.assign({}, song, {
+        title: nextTitle,
+        updatedAt: Date.now(),
+      });
+      Storage.saveLocalSong(updatedTitleSong).then(function (saved) {
+        var idx = state.songs.findIndex(function (s) { return s.id === saved.id; });
+        if (idx >= 0) state.songs[idx] = saved;
+        state.editingSlide = null;
+        state.hasPending = Storage.hasPendingChanges();
+        broadcastProjection();
+        showToast('Slide title updated');
+        scheduleAutoSync();
+        render();
+      });
+      return;
+    }
+
+    if (ed.kind === 'song-lyric') {
+      var secEl = document.getElementById('slideEditSection');
+      var textEl = document.getElementById('slideEditText');
+      var nextSecName = secEl ? secEl.value.trim() : ed.sectionName;
+      var nextLines = (textEl ? textEl.value : '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      if (nextLines.length === 0) {
+        showToast('Enter at least one lyric line');
+        return;
+      }
+      var lyricSong = findSongById(ed.songId);
+      if (!lyricSong) return;
+
+      var clonedSections = (lyricSong.sections || []).map(function (sec) {
+        var isTarget = (ed.sectionId && sec.id === ed.sectionId) ||
+          (!ed.sectionId && sec.name && ed.sectionName && sec.name.toLowerCase() === ed.sectionName.toLowerCase());
+        if (!isTarget) return sec;
+        var finalName = nextSecName || sec.name;
+        var nextRaw = replaceSectionSlideLines(sec.rawText, ed.lineStart || 0, ed.lineCount || 1, nextLines);
+        return Data.buildSection(sec.id || makeId('sec'), finalName, sec.type || 'verse', nextRaw);
+      });
+
+      var oldSecName = ed.sectionName || '';
+      var updatedSeq = (lyricSong.sequence || []).map(function (name) {
+        if (nextSecName && oldSecName && name.toLowerCase() === oldSecName.toLowerCase()) {
+          return nextSecName;
+        }
+        return name;
+      });
+
+      var updatedLyricSong = Object.assign({}, lyricSong, {
+        sections: clonedSections,
+        sequence: updatedSeq.length > 0 ? updatedSeq : clonedSections.map(function (s) { return s.name; }),
+        updatedAt: Date.now(),
+      });
+
+      Storage.saveLocalSong(updatedLyricSong).then(function (saved) {
+        var pos = state.songs.findIndex(function (s) { return s.id === saved.id; });
+        if (pos >= 0) state.songs[pos] = saved;
+        state.editingSlide = null;
+        var deckAfter = getActivePresentationDeck();
+        if (deckAfter.slides.length > 0 && state.presentingSlideIndex >= deckAfter.slides.length) {
+          state.presentingSlideIndex = deckAfter.slides.length - 1;
+        }
+        state.hasPending = Storage.hasPendingChanges();
+        broadcastProjection();
+        showToast('Slide text saved');
+        scheduleAutoSync();
+        render();
+      });
+      return;
+    }
+
+    if (ed.kind === 'setlist-item') {
+      var slTitleEl = document.getElementById('slideEditTitle');
+      var slTextEl = document.getElementById('slideEditText');
+      var nextItemTitle = slTitleEl ? slTitleEl.value.trim() : '';
+      var nextItemContent = slTextEl ? slTextEl.value.trim() : '';
+      if (!nextItemTitle) return;
+      var sl = findSetlistById(ed.setlistId);
+      if (!sl) return;
+      var updatedItems = (sl.items || []).map(function (it) {
+        if (it.id !== ed.setlistItemId) return it;
+        return Object.assign({}, it, { title: nextItemTitle, content: nextItemContent });
+      });
+      var updatedSl = Object.assign({}, sl, { items: updatedItems, updatedAt: Date.now() });
+      Storage.saveLocalSetlist(updatedSl).then(function (savedSl) {
+        var slPos = state.setlists.findIndex(function (s) { return s.id === savedSl.id; });
+        if (slPos >= 0) state.setlists[slPos] = savedSl;
+        state.editingSlide = null;
+        state.hasPending = Storage.hasPendingChanges();
+        broadcastProjection();
+        showToast('Slide saved');
+        scheduleAutoSync();
+        render();
+      });
     }
   }
 
@@ -2400,6 +2635,7 @@
       '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" id="stageBarCastBadge" style="padding:5px 11px;font-size:12px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
       '<button type="button" class="btn ' + (state.isCasting ? 'btn-danger' : 'btn-primary') + '" id="stageBarCastBtn" title="' + (state.isCasting ? 'Stop casting to TV' : 'Play (Cast to TV screen)') + '">' + (state.isCasting ? icon('x', 'icon-sm') + ' Stop' : icon('play', 'icon-sm') + ' Play') + '</button>' +
       '<a href="' + escapeHtml(getAudienceScreenHref()) + '" target="abide_audience_screen" class="btn btn-secondary" id="stageBarAudienceBtn" title="Open full-screen lyrics on TV / 2nd monitor">' + icon('monitor', 'icon-sm') + ' TV Screen</a>' +
+      '<button type="button" class="btn btn-secondary" id="stageBarEditBtn" title="Edit slide text [E]">' + icon('edit', 'icon-sm') + ' Edit Text</button>' +
       '<button type="button" class="btn ' + (isBlack ? 'btn-danger' : 'btn-secondary') + '" id="stageBarBlank" title="Black screen [B]">' + icon('eyeOff', 'icon-sm') + ' Black</button>' +
       '<button type="button" class="btn ' + (isWhite ? 'btn-primary' : 'btn-secondary') + '" id="stageBarWhite" title="White screen [W]">White</button>' +
       '<button type="button" class="btn ' + (isCleared ? 'btn-amber' : 'btn-secondary') + '" id="stageBarClear" title="Clear lyrics [C]">Clear</button>' +
@@ -3036,6 +3272,13 @@
         state.editingSong = null;
         state.hasPending = Storage.hasPendingChanges();
         if (state.detailSongId === saved.id) state.detailKey = saved.defaultKey;
+        if (state.presentingSongId || state.presentingSetlistId) {
+          var deckAfterSongEdit = getActivePresentationDeck();
+          if (deckAfterSongEdit.slides.length > 0 && state.presentingSlideIndex >= deckAfterSongEdit.slides.length) {
+            state.presentingSlideIndex = deckAfterSongEdit.slides.length - 1;
+          }
+          broadcastProjection();
+        }
         showToast('Saved "' + saved.title + '"');
         scheduleAutoSync();
         render();
@@ -3215,6 +3458,41 @@
     // Presenter Console events
     on('headerPlayScreenBtn', 'click', enterStageDisplay);
     on('playOnScreenBtn', 'click', enterStageDisplay);
+    on('headerEditSlideBtn', 'click', function () {
+      openSlideEditor();
+    });
+    on('stageBarEditBtn', 'click', function (e) {
+      e.stopPropagation();
+      openSlideEditor();
+    });
+    on('closeSlideEditBtn', 'click', function () {
+      state.editingSlide = null;
+      render();
+    });
+    on('cancelSlideEditBtn', 'click', function () {
+      state.editingSlide = null;
+      render();
+    });
+    on('slideEditBackdrop', 'click', function (e) {
+      if (e.target.id === 'slideEditBackdrop') {
+        state.editingSlide = null;
+        render();
+      }
+    });
+    on('slideEditFullSongBtn', 'click', function () {
+      var ed = state.editingSlide;
+      var song = ed && ed.songId ? findSongById(ed.songId) : null;
+      state.editingSlide = null;
+      if (song) {
+        openEditSongEditor(song);
+      } else {
+        render();
+      }
+    });
+    on('slideEditForm', 'submit', function (e) {
+      e.preventDefault();
+      saveSlideEditForm();
+    });
     on('stageBarCastBtn', 'click', function (e) {
       e.stopPropagation();
       toggleCasting();
@@ -3628,6 +3906,15 @@
      -------------------------------------------------------------------------- */
   window.addEventListener('keydown', function (e) {
     if (!state.presentingSongId && !state.presentingSetlistId) return;
+    if (state.editingSlide || state.editingSong) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        state.editingSlide = null;
+        state.editingSong = null;
+        render();
+      }
+      return;
+    }
     var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
@@ -3646,6 +3933,9 @@
     } else if (e.key === 'End') {
       e.preventDefault();
       goToPresentationSlide(deck.slides.length - 1, 'next');
+    } else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      openSlideEditor();
     } else if (e.key === 'b' || e.key === 'B') {
       e.preventDefault();
       state.presenterIsBlank = !state.presenterIsBlank;

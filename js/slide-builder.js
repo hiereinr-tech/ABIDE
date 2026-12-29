@@ -147,10 +147,13 @@
         slides.push({
           songId: song.id,
           songTitle: song.title,
+          sectionId: section.id,
           sectionName: section.name,
           sectionType: section.type,
           slideIndex: c,
           totalSlidesInSection: chunks.length,
+          lineStart: c * maxLines,
+          lineCount: chunks[c].length,
           globalSlideIndex: globalSlideIndex,
           text: chunks[c].join('\n'),
           lines: chunks[c],
