@@ -1,18 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
-  <!-- Background -->
-  <rect width="400" height="400" fill="#0f172a" rx="80" />
+  <defs>
+    <linearGradient id="flameGradLogo" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fb923c" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+  </defs>
+  <!-- Transparent or Dark Background for Header Logo -->
+  <rect width="400" height="400" rx="80" fill="transparent" />
 
-  <!-- Flowing Swoosh / Ribbon Waves behind note -->
-  <path d="M 70 280 C 100 240, 150 200, 240 180 C 295 168, 330 180, 350 205 C 335 175, 290 140, 225 145 C 150 152, 100 200, 70 280 Z" fill="#94a3b8" opacity="0.65" />
-  <path d="M 90 310 C 120 260, 180 220, 270 200 C 315 190, 345 205, 360 230 C 340 195, 295 165, 230 175 C 165 185, 120 230, 90 310 Z" fill="#ffffff" opacity="0.9" />
+  <g transform="translate(0, 0)">
+    <!-- Outer Rings / Concentric Arcs -->
+    <circle cx="200" cy="205" r="115" fill="none" stroke="#d97706" stroke-width="18" stroke-linecap="round" />
+    <circle cx="200" cy="205" r="92" fill="none" stroke="#d97706" stroke-width="12" stroke-linecap="round" />
 
-  <!-- Main Musical Note -->
-  <!-- Note Head -->
-  <ellipse cx="170" cy="275" rx="42" ry="34" transform="rotate(-25 170 275)" fill="#ffffff" />
+    <!-- Cross Bars -->
+    <rect x="187" y="30" width="26" height="210" rx="3" fill="#d97706" />
+    <rect x="85" y="95" width="230" height="24" rx="3" fill="#d97706" />
+    <rect x="85" y="127" width="230" height="12" rx="2" fill="#d97706" />
 
-  <!-- Note Stem -->
-  <rect x="200" y="85" width="14" height="195" rx="3" fill="#ffffff" />
-
-  <!-- Note Flag / Beam -->
-  <path d="M 214 95 C 250 95, 305 110, 325 145 C 315 120, 275 105, 214 105 Z" fill="#ffffff" />
+    <!-- Flame Base -->
+    <path d="M 200 350 C 175 315, 140 285, 140 240 C 140 210, 165 195, 188 222 C 200 205, 200 180, 200 180 C 200 180, 200 205, 212 222 C 235 195, 260 210, 260 240 C 260 285, 225 315, 200 350 Z" fill="url(#flameGradLogo)" />
+    <path d="M 200 332 C 187 304, 160 280, 160 244 C 160 226, 174 218, 190 236 C 197 222, 200 202, 200 202 C 200 202, 203 222, 210 236 C 226 218, 240 226, 240 244 C 240 280, 213 304, 200 332 Z" fill="#ffffff" opacity="0.95" />
+  </g>
 </svg>
