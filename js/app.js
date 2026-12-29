@@ -62,7 +62,7 @@
   function churchLogoSvg(size) {
     var s = size || 32;
     return (
-      '<img src="./logo.png" width="' + s + '" height="' + s + '" alt="ABIDE Worship Logo" style="width:' + s + 'px;height:' + s + 'px;object-fit:contain;flex-shrink:0;display:block" />'
+      '<img src="./logo.png" class="church-logo-img" width="' + s + '" height="' + s + '" alt="ABIDE Worship Logo" style="width:' + s + 'px;height:' + s + 'px;object-fit:contain;flex-shrink:0;display:block" />'
     );
   }
 
@@ -852,6 +852,7 @@
   }
 
   function renderMobileNav() {
+    if (state.presentingSongId || state.presentingSetlistId) return '';
     return (
       '<nav class="mobile-nav no-print" aria-label="Mobile navigation">' +
       '<button type="button" class="mobile-nav-btn ' + (state.activeTab === 'songs' ? 'active' : '') + '" data-nav="songs">' + icon('music', 'icon-sm') + '<span>Songs</span></button>' +

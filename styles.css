@@ -2449,26 +2449,74 @@ html.light .theme-toggle-btn {
   }
   .mobile-nav {
     display: flex;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    padding: 4px;
+    gap: 4px;
   }
   .header-row {
     height: 52px;
-    padding: 0 10px 0 16px;
+    padding: 0 10px;
     gap: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
   }
   .brand-link {
     font-size: 14px;
     gap: 7px;
-    letter-spacing: 0.04em;
-    flex-shrink: 1;
+    letter-spacing: 0.03em;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .brand-link img,
+  .brand-link svg,
+  .brand-link .church-logo-img {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    font-size: 14px;
   }
   .header-actions {
-    gap: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .header-actions .btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-pill);
+    gap: 0;
   }
   .status-chip {
-    min-width: 38px;
-    height: 38px;
-    padding: 0 10px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    border-radius: var(--radius-pill);
+    gap: 0;
   }
   .desktop-label {
     display: none;
@@ -2478,42 +2526,59 @@ html.light .theme-toggle-btn {
   .page-container {
     padding: 16px 12px calc(86px + env(safe-area-inset-bottom, 0px));
     gap: 16px;
+    overflow-x: hidden;
   }
   .hero-banner {
     flex-direction: column;
     align-items: stretch;
-    padding: 18px 16px;
-    gap: 16px;
+    padding: 16px 14px;
+    gap: 14px;
     border-radius: var(--radius-lg);
   }
   .hero-left {
+    display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
+    min-width: 0;
   }
   .hero-logo-box {
-    padding: 9px;
-    border-radius: 14px;
+    padding: 8px;
+    border-radius: 12px;
+    flex-shrink: 0;
   }
-  .hero-logo-box svg {
-    width: 40px;
-    height: 40px;
+  .hero-logo-box img,
+  .hero-logo-box svg,
+  .hero-logo-box .church-logo-img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    display: block;
   }
   .hero-title {
-    font-size: 22px;
-    letter-spacing: 0.1em;
+    font-size: 19px;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    word-break: break-word;
   }
   .hero-subtitle {
-    font-size: 13px;
-    margin-top: 4px;
+    font-size: 12px;
+    margin-top: 3px;
+    color: var(--text-muted);
+    word-break: break-word;
   }
   .hero-actions {
     width: 100%;
+    display: flex;
+    flex-direction: row;
     gap: 8px;
   }
   .hero-actions .btn {
-    flex: 1;
-    min-height: 44px;
+    flex: 1 1 50%;
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 13px;
+    justify-content: center;
   }
 
   /* Full-width touch-friendly search and filter bar */
@@ -2577,48 +2642,81 @@ html.light .theme-toggle-btn {
     border-bottom: 1px solid var(--border);
   }
   .setlist-banner {
-    padding: 16px 14px;
-    gap: 12px;
+    padding: 14px 12px;
+    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
   .setlist-banner h1 {
-    font-size: 19px;
+    font-size: 18px;
+    word-break: break-word;
+  }
+  .setlist-banner-meta {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .setlist-banner > div:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+  .setlist-banner > div:last-child .btn {
+    flex: 1 1 calc(50% - 6px);
+    justify-content: center;
+    min-height: 38px;
+    font-size: 12px;
+    padding: 6px 8px;
   }
   .setlist-order-wrap {
-    padding: 14px 12px;
+    padding: 12px 10px;
     gap: 10px;
   }
   .order-row {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
-    padding: 12px;
+    padding: 10px 12px;
     gap: 8px;
     border-radius: 16px;
   }
   .order-controls {
+    display: flex;
     flex-direction: row;
     gap: 2px;
   }
   .order-controls button {
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 30px;
+    min-height: 30px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
   .order-num {
     width: auto;
-    min-width: 20px;
+    min-width: 18px;
   }
   .order-body {
-    flex: 1 1 calc(100% - 125px);
-    min-width: 150px;
+    flex: 1 1 calc(100% - 100px);
+    min-width: 130px;
+    overflow: hidden;
+  }
+  .order-title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .order-title {
+    font-size: 13px;
     white-space: normal;
+    word-break: break-word;
     line-height: 1.3;
   }
   .key-override {
-    min-height: 36px;
-    padding: 4px 10px;
+    min-height: 32px;
+    padding: 3px 8px;
   }
 
   /* Sync View & Forms */
@@ -2650,99 +2748,176 @@ html.light .theme-toggle-btn {
     width: 100%;
     max-width: 100%;
     max-height: 92dvh;
-    border-radius: 24px 24px 0 0;
+    border-radius: 20px 20px 0 0;
     border-bottom: none;
   }
   .modal-header {
-    padding: 14px 16px;
-    flex-wrap: wrap;
-    gap: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
   .modal-header > div:first-child {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
   }
   .modal-header h2,
   .modal-header h3 {
-    font-size: 17px;
-    white-space: normal;
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
   }
   .modal-header-actions {
-    width: 100%;
-    justify-content: flex-end;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
   }
   .modal-header-actions .btn {
-    min-height: 38px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 12px;
   }
   .modal-body {
-    padding: 16px 14px;
-    gap: 14px;
+    padding: 14px 12px;
+    gap: 12px;
+    overflow-y: auto;
   }
   .modal-footer {
-    padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
     flex-wrap: wrap;
+    gap: 8px;
   }
   .modal-footer .btn {
-    min-height: 42px;
+    min-height: 40px;
+    flex: 1;
+    justify-content: center;
   }
-  .transposer-bar,
+  .transposer-bar {
+    padding: 8px 12px;
+    gap: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .transposer-bar > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .segmented {
+    padding: 2px;
+    gap: 2px;
+  }
+  .segmented button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
   .capo-panel {
-    padding: 10px 14px;
+    padding: 8px 12px;
+    font-size: 12px;
   }
   .chord-lyric-row {
-    padding-left: 2px;
-    row-gap: 8px;
+    padding-left: 0;
+    row-gap: 6px;
+    line-height: 1.35;
   }
   .lyric-line {
-    padding-left: 2px;
+    padding-left: 0;
   }
 
   /* Presenter Console mobile layout */
   .presenter-header {
     height: auto;
-    min-height: 54px;
-    padding: 10px 12px;
+    min-height: 52px;
+    padding: 8px 10px;
+    display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
+  }
+  .stage-presenter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+  }
+  .stage-bar-group {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .stage-bar-group:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .stage-bar-group:first-child .btn {
+    min-height: 40px;
+    justify-content: center;
+    font-size: 13px;
+  }
+  .stage-bar-group:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .stage-bar-group:last-child .btn {
+    flex: 1 1 calc(25% - 4px);
+    min-width: 58px;
+    min-height: 34px;
+    padding: 4px 6px;
+    font-size: 11px;
+    justify-content: center;
   }
   .presenter-left {
-    padding: 12px;
-    gap: 10px;
+    padding: 10px;
+    gap: 8px;
   }
   .presenter-left .btn {
-    min-height: 42px;
+    min-height: 40px;
   }
   .next-preview-box {
     aspect-ratio: auto;
-    min-height: 54px;
-    padding: 8px 10px;
+    min-height: 50px;
+    padding: 6px 8px;
   }
   .presenter-center {
-    padding: 12px;
-    gap: 10px;
+    padding: 10px;
+    gap: 8px;
   }
   .slides-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .slide-tile {
-    padding: 10px;
+    padding: 8px;
   }
   .slide-tile-lines {
-    min-height: 44px;
+    min-height: 40px;
     font-size: 11px;
   }
   .settings-drawer {
-    padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
   }
   .projector-fullscreen {
-    padding: 20px;
+    padding: 16px;
   }
 
   /* Toast clears floating bottom tab bar */
   .toast {
-    left: 14px;
-    right: 14px;
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     text-align: center;
   }
 }
@@ -2751,13 +2926,25 @@ html.light .theme-toggle-btn {
   .brand-link {
     gap: 6px;
   }
-  .brand-link svg {
-    width: 26px;
-    height: 26px;
+  .brand-link img,
+  .brand-link svg,
+  .brand-link .church-logo-img {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
   }
   .brand-name {
     font-size: 13px;
     letter-spacing: 0.02em;
+  }
+  .header-actions {
+    gap: 3px;
+  }
+  .header-actions .btn,
+  .status-chip {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
   }
   .hero-actions {
     flex-direction: column;
@@ -2769,9 +2956,9 @@ html.light .theme-toggle-btn {
     grid-template-columns: 1fr;
   }
   .mobile-nav-btn {
-    font-size: 11px;
-    gap: 4px;
-    padding: 8px 6px;
+    font-size: 10px;
+    gap: 3px;
+    padding: 6px 4px;
   }
 }
 
