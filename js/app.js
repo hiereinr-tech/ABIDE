@@ -472,6 +472,7 @@
     detailKey: null,
     detailShowChords: true,
     detailShowCapo: false,
+    detailInstrument: 'guitar', // 'guitar' | 'piano'
     showAddToSetModal: false,
 
     // Song Edit / Create modal
@@ -1302,6 +1303,10 @@
       '<button type="button" id="modeChordsBtn" class="' + (state.detailShowChords ? 'active' : '') + '">Chords &amp; Lyrics</button>' +
       '<button type="button" id="modeLyricsBtn" class="' + (!state.detailShowChords ? 'active' : '') + '">Lyrics Only</button>' +
       '</div>' +
+      '<div class="segmented">' +
+      '<button type="button" id="modeGuitarBtn" class="' + (state.detailInstrument !== 'piano' ? 'active' : '') + '">Guitar</button>' +
+      '<button type="button" id="modePianoBtn" class="' + (state.detailInstrument === 'piano' ? 'active' : '') + '">Piano</button>' +
+      '</div>' +
       '<button type="button" class="btn btn-secondary" id="openAddToSetBtn">' + icon('plus', 'icon-sm') + ' Add to Set</button>' +
       '<button type="button" class="btn btn-secondary" id="exportSingleTxtBtn">' + icon('download', 'icon-sm') + ' .TXT</button>' +
       '</div>' +
@@ -1332,20 +1337,21 @@
 
     if (state.detailShowChords && typeof Transposer.getGuitarAndPianoChordsForText === 'function') {
       var chordCards = Transposer.getGuitarAndPianoChordsForText(song.sections || [], song.defaultKey, key);
+      var isPiano = state.detailInstrument === 'piano';
       if (chordCards.length > 0) {
         html +=
           '<div class="instrument-chords-panel">' +
           '<div class="instrument-chords-head">' +
-          '<strong>Guitar &amp; Piano Chords (Key of ' + escapeHtml(key) + ')</strong>' +
+          '<strong>' + (isPiano ? '🎹 Piano Chord Voicings' : '🎸 Guitar Chord Shapes') + ' (Key of ' + escapeHtml(key) + ')</strong>' +
           '<span>Auto-matched to your active key</span>' +
           '</div>' +
           '<div class="instrument-chords-grid">' +
           chordCards.map(function (c) {
+            var val = isPiano ? c.piano : c.guitar;
             return (
               '<div class="instrument-chord-card">' +
               '<div class="chord-card-name">' + escapeHtml(c.chord) + '</div>' +
-              (c.guitar ? '<div class="chord-card-meta"><strong>Guitar:</strong> <span class="mono">' + escapeHtml(c.guitar) + '</span></div>' : '') +
-              (c.piano ? '<div class="chord-card-meta"><strong>Piano:</strong> <span>' + escapeHtml(c.piano) + '</span></div>' : '') +
+              (val ? '<div class="chord-card-meta"><span class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary)">' + escapeHtml(val) + '</span></div>' : '<div class="chord-card-meta" style="color:var(--text-faint)">Standard shape</div>') +
               '</div>'
             );
           }).join('') +
@@ -3207,6 +3213,14 @@
     });
     on('modeLyricsBtn', 'click', function () {
       state.detailShowChords = false;
+      render();
+    });
+    on('modeGuitarBtn', 'click', function () {
+      state.detailInstrument = 'guitar';
+      render();
+    });
+    on('modePianoBtn', 'click', function () {
+      state.detailInstrument = 'piano';
       render();
     });
     on('openAddToSetBtn', 'click', function () {
