@@ -62,15 +62,7 @@
   function churchLogoSvg(size) {
     var s = size || 32;
     return (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="' + s + '" height="' + s + '" aria-label="ABIDE Worship Logo" style="flex-shrink:0;display:block">' +
-      '<circle cx="200" cy="205" r="115" fill="none" stroke="#8D4925" stroke-width="18" stroke-linecap="round" />' +
-      '<circle cx="200" cy="205" r="92" fill="none" stroke="#8D4925" stroke-width="12" stroke-linecap="round" />' +
-      '<rect x="187" y="30" width="26" height="220" rx="2" fill="#8D4925" />' +
-      '<rect x="75" y="95" width="250" height="24" rx="2" fill="#8D4925" />' +
-      '<rect x="75" y="127" width="250" height="12" rx="1" fill="#8D4925" />' +
-      '<path d="M 200 360 C 172 320, 135 290, 135 245 C 135 215, 162 200, 186 228 C 200 210, 200 185, 200 185 C 200 185, 200 210, 214 228 C 238 200, 265 215, 265 245 C 265 290, 228 320, 200 360 Z" fill="#F27822" />' +
-      '<path d="M 200 342 C 188 312, 160 288, 160 252 C 160 234, 174 225, 190 244 C 197 230, 200 212, 200 212 C 200 212, 203 230, 210 244 C 226 225, 240 234, 240 252 C 240 288, 212 312, 200 342 Z" fill="#ffffff" opacity="0.9" />' +
-      '</svg>'
+      '<img src="./logo.png" width="' + s + '" height="' + s + '" alt="ABIDE Worship Logo" style="width:' + s + 'px;height:' + s + 'px;object-fit:contain;flex-shrink:0;display:block" />'
     );
   }
 

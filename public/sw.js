@@ -1,5 +1,5 @@
 // Pure JavaScript Service Worker for ABIDE Worship (Offline-First)
-const CACHE_NAME = 'abide-offline-v32';
+const CACHE_NAME = 'abide-offline-v33';
 const APP_SHELL = [
   './',
   './index.html',
