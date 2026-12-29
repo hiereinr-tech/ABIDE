@@ -61,25 +61,15 @@
      -------------------------------------------------------------------------- */
   function churchLogoSvg(size) {
     var s = size || 32;
-    var maskId = 'flame-cut-' + s;
     return (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" width="' + s + '" height="' + s + '" aria-label="ABIDE Worship Logo" style="flex-shrink:0;display:block">' +
-      '<defs>' +
-      '<mask id="' + maskId + '">' +
-      '<rect x="0" y="0" width="400" height="420" fill="white" />' +
-      '<path d="M 120 310 C 120 380, 280 380, 280 310 C 280 270, 270 240, 260 220 L 230 275 L 200 195 L 170 275 L 140 220 C 130 240, 120 270, 120 310 Z" fill="black" stroke="black" stroke-width="18" stroke-linejoin="round" />' +
-      '</mask>' +
-      '</defs>' +
-      '<g fill="#834232" mask="url(#' + maskId + ')">' +
-      '<rect x="174" y="22" width="16" height="300" rx="1" />' +
-      '<rect x="210" y="22" width="16" height="300" rx="1" />' +
-      '<rect x="55" y="80" width="290" height="12" rx="1" />' +
-      '<rect x="55" y="106" width="290" height="12" rx="1" />' +
-      '<path d="M 200 65 A 145 145 0 1 0 200 355 A 145 145 0 1 0 200 65 M 200 79 A 131 131 0 1 1 200 341 A 131 131 0 1 1 200 79" fill-rule="evenodd" />' +
-      '<path d="M 200 95 A 115 115 0 1 0 200 325 A 115 115 0 1 0 200 95 M 200 109 A 101 101 0 1 1 200 311 A 101 101 0 1 1 200 109" fill-rule="evenodd" />' +
-      '</g>' +
-      '<path d="M 120 310 C 120 382, 280 382, 280 310 C 280 268, 268 238, 258 220 L 230 275 L 200 200 L 170 275 L 142 220 C 132 238, 120 268, 120 310 Z" fill="white" stroke="white" stroke-width="14" stroke-linejoin="round" />' +
-      '<path d="M 120 310 C 120 380, 280 380, 280 310 C 280 270, 266 240, 256 224 L 230 275 L 200 204 L 170 275 L 144 224 C 134 240, 120 270, 120 310 Z" fill="#F37920" />' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="' + s + '" height="' + s + '" aria-label="ABIDE Worship Logo" style="flex-shrink:0;display:block">' +
+      '<circle cx="200" cy="205" r="115" fill="none" stroke="#8D4925" stroke-width="18" stroke-linecap="round" />' +
+      '<circle cx="200" cy="205" r="92" fill="none" stroke="#8D4925" stroke-width="12" stroke-linecap="round" />' +
+      '<rect x="187" y="30" width="26" height="220" rx="2" fill="#8D4925" />' +
+      '<rect x="75" y="95" width="250" height="24" rx="2" fill="#8D4925" />' +
+      '<rect x="75" y="127" width="250" height="12" rx="1" fill="#8D4925" />' +
+      '<path d="M 200 360 C 172 320, 135 290, 135 245 C 135 215, 162 200, 186 228 C 200 210, 200 185, 200 185 C 200 185, 200 210, 214 228 C 238 200, 265 215, 265 245 C 265 290, 228 320, 200 360 Z" fill="#F27822" />' +
+      '<path d="M 200 342 C 188 312, 160 288, 160 252 C 160 234, 174 225, 190 244 C 197 230, 200 212, 200 212 C 200 212, 203 230, 210 244 C 226 225, 240 234, 240 252 C 240 288, 212 312, 200 342 Z" fill="#ffffff" opacity="0.9" />' +
       '</svg>'
     );
   }
