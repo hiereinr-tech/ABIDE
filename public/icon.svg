@@ -1,42 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" width="512" height="512">
-  <defs>
-    <mask id="logo-flame-mask-icon">
-      <rect x="0" y="0" width="400" height="420" fill="white" />
-      <path
-        d="M 120 310 C 120 375, 280 375, 280 310 C 280 270, 270 240, 260 215 L 230 270 L 200 185 L 170 270 L 140 215 C 130 240, 120 270, 120 310 Z"
-        fill="black"
-        stroke="black"
-        stroke-width="18"
-        stroke-linejoin="round"
-      />
-    </mask>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="512" height="512">
+  <!-- Background -->
+  <rect width="400" height="400" fill="#0f172a" rx="80" />
 
-  <g fill="#8f462c" mask="url(#logo-flame-mask-icon)">
-    <rect x="173" y="16" width="16" height="310" rx="1" />
-    <rect x="211" y="16" width="16" height="310" rx="1" />
-    <rect x="54" y="78" width="292" height="11" rx="1" />
-    <rect x="54" y="99" width="292" height="11" rx="1" />
-    <path
-      d="M 200 62 A 148 148 0 1 0 200 358 A 148 148 0 1 0 200 62 M 200 76 A 134 134 0 1 1 200 344 A 134 134 0 1 1 200 76"
-      fill-rule="evenodd"
-    />
-    <path
-      d="M 200 94 A 116 116 0 1 0 200 326 A 116 116 0 1 0 200 94 M 200 108 A 102 102 0 1 1 200 312 A 102 102 0 1 1 200 108"
-      fill-rule="evenodd"
-    />
-  </g>
+  <!-- Flowing Swoosh / Ribbon Waves behind note -->
+  <path d="M 70 280 C 100 240, 150 200, 240 180 C 295 168, 330 180, 350 205 C 335 175, 290 140, 225 145 C 150 152, 100 200, 70 280 Z" fill="#94a3b8" opacity="0.65" />
+  <path d="M 90 310 C 120 260, 180 220, 270 200 C 315 190, 345 205, 360 230 C 340 195, 295 165, 230 175 C 165 185, 120 230, 90 310 Z" fill="#ffffff" opacity="0.9" />
 
-  <path
-    d="M 120 310 C 120 378, 280 378, 280 310 C 280 268, 268 238, 258 215 L 230 270 L 200 190 L 170 270 L 142 215 C 132 238, 120 268, 120 310 Z"
-    fill="white"
-    stroke="white"
-    stroke-width="12"
-    stroke-linejoin="round"
-  />
+  <!-- Main Musical Note -->
+  <!-- Note Head -->
+  <ellipse cx="170" cy="275" rx="42" ry="34" transform="rotate(-25 170 275)" fill="#ffffff" />
 
-  <path
-    d="M 120 310 C 120 375, 280 375, 280 310 C 280 270, 266 240, 256 220 L 230 270 L 200 195 L 170 270 L 144 220 C 134 240, 120 270, 120 310 Z"
-    fill="#f99a38"
-  />
+  <!-- Note Stem -->
+  <rect x="200" y="85" width="14" height="195" rx="3" fill="#ffffff" />
+
+  <!-- Note Flag / Beam -->
+  <path d="M 214 95 C 250 95, 305 110, 325 145 C 315 120, 275 105, 214 105 Z" fill="#ffffff" />
 </svg>
