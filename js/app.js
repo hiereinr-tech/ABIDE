@@ -3342,6 +3342,34 @@
         render();
       });
     });
+    document.querySelectorAll('[data-sec-text]').forEach(function (textarea) {
+      textarea.addEventListener('blur', function () {
+        syncDraftFromForm();
+        var draft = state.editingSong;
+        if (!draft || draft.autoChords === false) return;
+        var idx = parseInt(textarea.getAttribute('data-sec-text'), 10);
+        var sec = draft.sections[idx];
+        if (sec && sec.rawText && sec.rawText.trim() && sec.rawText.indexOf('[') === -1) {
+          var songKey = draft.defaultKey || 'G';
+          sec.rawText = Transposer.autoAddChordsToRawText(sec.rawText, songKey, sec.type, idx);
+          textarea.value = sec.rawText;
+        }
+      });
+      textarea.addEventListener('paste', function () {
+        setTimeout(function () {
+          syncDraftFromForm();
+          var draft = state.editingSong;
+          if (!draft || draft.autoChords === false) return;
+          var idx = parseInt(textarea.getAttribute('data-sec-text'), 10);
+          var sec = draft.sections[idx];
+          if (sec && sec.rawText && sec.rawText.trim() && sec.rawText.indexOf('[') === -1) {
+            var songKey = draft.defaultKey || 'G';
+            sec.rawText = Transposer.autoAddChordsToRawText(sec.rawText, songKey, sec.type, idx);
+            textarea.value = sec.rawText;
+          }
+        }, 50);
+      });
+    });
     on('songEditForm', 'submit', function (e) {
       e.preventDefault();
       syncDraftFromForm();
