@@ -1,5 +1,5 @@
 // Pure JavaScript Service Worker for ABIDE Worship (Offline-First)
-const CACHE_NAME = 'abide-offline-v25';
+const CACHE_NAME = 'abide-offline-v29';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Handle page navigations offline by falling back to cached index.html
+  // Handle page navigations: network-first with cached index.html fallback when offline
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -66,7 +66,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app assets and Google Fonts
+  // Network-first for same-origin app assets (JS, CSS, manifest, icons) so updates apply immediately
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Cache-first for external assets like Google Fonts
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

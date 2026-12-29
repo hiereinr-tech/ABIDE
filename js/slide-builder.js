@@ -136,7 +136,41 @@
           return l.length > 0;
         });
 
-      if (rawLines.length === 0) continue;
+      var secTypeLower = String(section.type || '').toLowerCase();
+      var secNameLower = String(section.name || '').toLowerCase();
+      var isInterludeSec =
+        secTypeLower === 'interlude' ||
+        secTypeLower === 'intro' ||
+        secNameLower.indexOf('interlude') !== -1 ||
+        secNameLower.indexOf('instrumental') !== -1;
+
+      if (rawLines.length === 0) {
+        if (isInterludeSec) {
+          var chordMatches = String(section.rawText || '').match(/\[([^\]]+)\]/g) || [];
+          var chordCue = chordMatches
+            .map(function (m) { return m.slice(1, -1).trim(); })
+            .filter(Boolean)
+            .join(' • ');
+          slides.push({
+            songId: song.id,
+            songTitle: song.title,
+            sectionId: section.id,
+            sectionName: section.name || 'Interlude',
+            sectionType: section.type || 'interlude',
+            isInstrumental: true,
+            slideIndex: 0,
+            totalSlidesInSection: 1,
+            lineStart: 0,
+            lineCount: 0,
+            globalSlideIndex: globalSlideIndex,
+            text: '',
+            lines: [],
+            cueText: chordCue ? 'Instrumental (' + chordCue + ')' : 'Instrumental Interlude',
+          });
+          globalSlideIndex++;
+        }
+        continue;
+      }
 
       var chunks = [];
       for (var i = 0; i < rawLines.length; i += maxLines) {

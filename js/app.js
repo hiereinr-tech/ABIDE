@@ -560,7 +560,10 @@
               .split('\n')
               .map(function (l) { return l.trim(); })
               .filter(Boolean);
-            var lines = contentLines.length > 0 ? [titleText].concat(contentLines).slice(0, 5) : [titleText];
+            var isInterludeItem = item.type === 'interlude';
+            var lines = contentLines.length > 0
+              ? (isInterludeItem ? contentLines.slice(0, 5) : [titleText].concat(contentLines).slice(0, 5))
+              : (isInterludeItem ? [] : [titleText]);
             deckSlides.push({
               songId: item.id,
               setlistItemId: item.id,
@@ -569,7 +572,9 @@
               itemContent: String(item.content || ''),
               sectionName: (item.type || 'Note').charAt(0).toUpperCase() + (item.type || 'Note').slice(1),
               sectionType: item.type || 'liturgy',
-              isTitleSlide: contentLines.length === 0,
+              isTitleSlide: !isInterludeItem && contentLines.length === 0,
+              isInstrumental: isInterludeItem && contentLines.length === 0,
+              cueText: isInterludeItem && contentLines.length === 0 ? (titleText || 'Instrumental Interlude') : '',
               slideIndex: 0,
               totalSlidesInSection: 1,
               globalSlideIndex: deckSlides.length,
@@ -1066,6 +1071,7 @@
         '<h3 style="margin:0;font-size:13px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted)">Order of Service</h3>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button type="button" class="btn btn-primary" id="addSongToSetlistBtn">' + icon('plus', 'icon-sm') + ' Add Song</button>' +
+        '<button type="button" class="btn btn-secondary" id="addInterludeBtn">' + icon('music', 'icon-sm') + ' Add Interlude</button>' +
         '<button type="button" class="btn btn-secondary" id="addLiturgyBtn">' + icon('bookOpen', 'icon-sm') + ' Add Prayer / Reading</button>' +
         '</div>' +
         '</div>';
@@ -1097,7 +1103,10 @@
             '<div class="order-sub">' +
             (isSong && linkedSong
               ? escapeHtml(linkedSong.artist || '') + ' • ' + (item.durationMinutes || 5) + ' min' + (item.notes ? ' • ' + escapeHtml(item.notes) : '')
-              : escapeHtml(item.content || '') + (item.durationMinutes ? ' • ' + item.durationMinutes + ' min' : '')) +
+              : (item.content
+                  ? escapeHtml(item.content) + (item.durationMinutes ? ' • ' + item.durationMinutes + ' min' : '')
+                  : (item.type === 'interlude' ? 'Instrumental break' + (item.durationMinutes ? ' • ' : '') : '') +
+                    (item.durationMinutes ? item.durationMinutes + ' min' : ''))) +
             '</div>' +
             '</div>' +
             (isSong && linkedSong
@@ -1321,6 +1330,30 @@
       html += '<div class="song-notes-box">Band Note: ' + escapeHtml(song.notes) + '</div>';
     }
 
+    if (state.detailShowChords && typeof Transposer.getGuitarAndPianoChordsForText === 'function') {
+      var chordCards = Transposer.getGuitarAndPianoChordsForText(song.sections || [], song.defaultKey, key);
+      if (chordCards.length > 0) {
+        html +=
+          '<div class="instrument-chords-panel">' +
+          '<div class="instrument-chords-head">' +
+          '<strong>Guitar &amp; Piano Chords (Key of ' + escapeHtml(key) + ')</strong>' +
+          '<span>Auto-matched to your active key</span>' +
+          '</div>' +
+          '<div class="instrument-chords-grid">' +
+          chordCards.map(function (c) {
+            return (
+              '<div class="instrument-chord-card">' +
+              '<div class="chord-card-name">' + escapeHtml(c.chord) + '</div>' +
+              (c.guitar ? '<div class="chord-card-meta"><strong>Guitar:</strong> <span class="mono">' + escapeHtml(c.guitar) + '</span></div>' : '') +
+              (c.piano ? '<div class="chord-card-meta"><strong>Piano:</strong> <span>' + escapeHtml(c.piano) + '</span></div>' : '') +
+              '</div>'
+            );
+          }).join('') +
+          '</div>' +
+          '</div>';
+      }
+    }
+
     (song.sections || []).forEach(function (sec) {
       html += '<div class="song-section-block"><div class="section-heading">' + escapeHtml(sec.name) + '</div>';
       var text = sec.rawText || '';
@@ -1475,9 +1508,17 @@
       '<div class="form-field"><label>Themes (comma separated)</label><input type="text" class="input" id="editThemes" value="' + escapeHtml((draft.themes || []).join(', ')) + '" placeholder="Praise, Grace, Hymn" /></div>' +
       '</div>' +
       '<div class="form-field"><label>Band / Arrangement Notes</label><input type="text" class="input" id="editNotes" value="' + escapeHtml(draft.notes || '') + '" placeholder="Optional guidance for musicians" /></div>' +
-      '<div style="display:flex;align-items:center;justify-content:space-between">' +
-      '<strong style="font-size:13px">Sections (use [G] brackets for chords)</strong>' +
+      '<label class="toggle-row" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-subtle)">' +
+      '<span style="font-size:12px;font-weight:600">Automatically add Guitar &amp; Piano chords for lyrics without chords</span>' +
+      '<input type="checkbox" id="editAutoChords"' + (draft.autoChords !== false ? ' checked' : '') + ' />' +
+      '</label>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+      '<strong style="font-size:13px">Sections (paste lyrics or chords — auto-adds Guitar &amp; Piano chords)</strong>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="btn btn-secondary" id="autoGenerateChordsBtn">' + icon('sliders', 'icon-sm') + ' Add Chords Now</button>' +
+      '<button type="button" class="btn btn-secondary" id="addInterludeSectionBtn">' + icon('music', 'icon-sm') + ' + Interlude</button>' +
       '<button type="button" class="btn btn-secondary" id="addSectionBtn">' + icon('plus', 'icon-sm') + ' Add Section</button>' +
+      '</div>' +
       '</div>';
 
     (draft.sections || []).forEach(function (sec, idx) {
@@ -1485,8 +1526,8 @@
         '<div class="section-editor-card">' +
         '<div class="section-editor-row">' +
         '<input type="text" class="input" data-sec-name="' + idx + '" value="' + escapeHtml(sec.name) + '" placeholder="Verse 1" style="flex:1;min-width:140px" />' +
-        '<select class="select" data-sec-type="' + idx + '" style="width:128px">' +
-        ['verse', 'chorus', 'bridge', 'outro', 'tag', 'pre-chorus'].map(function (t) {
+        '<select class="select" data-sec-type="' + idx + '" style="width:136px">' +
+        ['verse', 'chorus', 'pre-chorus', 'bridge', 'interlude', 'intro', 'tag', 'outro'].map(function (t) {
           return '<option value="' + t + '"' + (sec.type === t ? ' selected' : '') + '>' + t + '</option>';
         }).join('') +
         '</select>' +
@@ -1494,7 +1535,7 @@
           ? '<button type="button" class="btn btn-ghost" data-remove-sec="' + idx + '" style="color:var(--text-red)">' + icon('trash', 'icon-sm') + '</button>'
           : '') +
         '</div>' +
-        '<textarea class="textarea mono" rows="4" data-sec-text="' + idx + '" placeholder="[G] Amazing grace how [C] sweet the [G] sound">' + escapeHtml(sec.rawText) + '</textarea>' +
+        '<textarea class="textarea mono" rows="4" data-sec-text="' + idx + '" placeholder="' + (sec.type === 'interlude' || sec.type === 'intro' ? '[G]   [D]   [Em]   [C] (optional chords or cues)' : '[G] Amazing grace how [C] sweet the [G] sound') + '">' + escapeHtml(sec.rawText) + '</textarea>' +
         '</div>';
     });
 
@@ -1577,17 +1618,17 @@
       '<div class="modal-backdrop" id="liturgyBackdrop">' +
       '<div class="modal-card modal-sm">' +
       '<div class="modal-header">' +
-      '<h3>Add Prayer / Scripture / Note</h3>' +
+      '<h3>' + (f.type === 'interlude' ? 'Add Musical Interlude' : 'Add Interlude / Prayer / Scripture') + '</h3>' +
       '<button type="button" class="btn btn-ghost" id="closeLiturgyBtn">' + icon('x', 'icon') + '</button>' +
       '</div>' +
       '<form id="liturgyForm" class="modal-body">' +
       '<div class="form-field"><label>Item Type</label><select class="select" id="litType">' +
-      ['liturgy', 'scripture', 'prayer', 'announcement'].map(function (t) {
+      ['liturgy', 'scripture', 'prayer', 'interlude', 'announcement'].map(function (t) {
         return '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + t.charAt(0).toUpperCase() + t.slice(1) + '</option>';
       }).join('') +
       '</select></div>' +
-      '<div class="form-field"><label>Title *</label><input type="text" required class="input" id="litTitle" value="' + escapeHtml(f.title) + '" placeholder="e.g. Opening Prayer or Psalm 23" /></div>' +
-      '<div class="form-field"><label>Text / Notes</label><textarea rows="3" class="textarea" id="litContent" placeholder="Optional scripture text or leader instructions">' + escapeHtml(f.content) + '</textarea></div>' +
+      '<div class="form-field"><label>Title *</label><input type="text" required class="input" id="litTitle" value="' + escapeHtml(f.title) + '" placeholder="e.g. Interlude, Opening Prayer, or Psalm 23" /></div>' +
+      '<div class="form-field"><label>Text / Notes</label><textarea rows="3" class="textarea" id="litContent" placeholder="Optional slide text or leave blank for instrumental background">' + escapeHtml(f.content) + '</textarea></div>' +
       '<div class="form-field"><label>Estimated Duration (min)</label><input type="number" class="input" id="litDur" value="' + escapeHtml(f.durationMinutes) + '" min="1" max="60" /></div>' +
       '<div class="modal-footer" style="padding:12px 0 0">' +
       '<button type="button" class="btn btn-secondary" id="cancelLiturgyBtn">Cancel</button>' +
@@ -1749,25 +1790,21 @@
       '<div class="presenter-workspace">';
 
     // Left live preview column
+    var isWhite = !isBlank && state.presenterIsWhite;
     html +=
       '<aside class="presenter-left">' +
       '<div class="preview-label-row"><span>Display Output</span><span>' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span></div>' +
-      '<div class="live-preview-box ' + (isBlank ? 'is-blank' : '') + '" style="' + (isBlank ? 'background:#000000;' : bg.background) + '">';
+      '<div class="live-preview-box ' + (isBlank ? 'is-blank ' : '') + (isWhite ? 'is-white ' : '') + '" style="' + (isBlank ? 'background:#000000;' : isWhite ? 'background:#ffffff;' : bg.background) + '">';
 
-    if (!isBlank && bg.imageStyle) {
+    if (!isBlank && !isWhite && bg.imageStyle) {
       html += '<div class="proj-layer-image" style="' + bg.imageStyle + '"></div>';
     }
-    if (!isBlank && bg.overlayStyle) {
+    if (!isBlank && !isWhite && bg.overlayStyle) {
       html += '<div class="proj-layer-overlay" style="' + bg.overlayStyle + '"></div>';
     }
 
     html +=
-      '<div class="casting-box-inner">' +
-      '<button type="button" class="btn btn-primary btn-lg live-play-btn" id="playOnScreenBtn">' +
-      icon('play', 'icon-sm') + ' Play on Screen' +
-      '</button>' +
-      '<span class="casting-status-pill ' + (state.isCasting ? '' : 'is-not-casting') + '" style="padding:4px 10px;font-size:11px"><span class="casting-dot"></span> ' + (state.isCasting ? 'Casting' : 'Not Casting') + '</span>' +
-      '</div>' +
+      buildStageSlideInnerHtml(currentSlide, bg) +
       '</div>' +
       '<div style="display:flex;gap:8px">' +
       '<button type="button" class="btn ' + (isBlank ? 'btn-danger' : 'btn-secondary') + '" style="flex:1" id="toggleBlankBtn">' + icon('eyeOff', 'icon-sm') + ' Blackout [B]</button>' +
@@ -1780,7 +1817,9 @@
       '<div class="preview-label-row"><span>Next Up</span><span>' + (nextSlide ? escapeHtml((state.presentingSetlistId && nextSlide.isTitleSlide ? nextSlide.songTitle + ' · ' : '') + nextSlide.sectionName) : 'End') + '</span></div>' +
       '<div class="next-preview-box">' +
       (nextSlide
-        ? '<div>' + (nextSlide.lines || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') + '</div>'
+        ? (nextSlide.lines && nextSlide.lines.length > 0
+            ? '<div>' + nextSlide.lines.map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') + '</div>'
+            : '<span style="color:var(--text-faint);font-style:italic">' + escapeHtml(nextSlide.cueText || 'Instrumental Interlude') + '</span>')
         : '<span style="color:var(--text-faint)">End of presentation</span>') +
       '</div>' +
       '<div style="font-size:11px;color:var(--text-faint);line-height:1.5">Remote: <strong>Space / →</strong> Next • <strong>←</strong> Prev • <strong>B</strong> Black • <strong>W</strong> White • <strong>C</strong> Clear • <strong>Esc</strong> Close</div>' +
@@ -1810,7 +1849,9 @@
           '<span style="color:var(--text-faint)">#' + (idx + 1) + '</span>' +
           '</div>' +
           '<div class="slide-tile-lines">' +
-          (sl.lines || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') +
+          (sl.lines && sl.lines.length > 0
+            ? sl.lines.map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('')
+            : '<div style="color:var(--text-faint);font-style:italic">' + escapeHtml(sl.cueText || 'Instrumental Interlude') + '</div>') +
           '</div>' +
           '</button>'
         );
@@ -2119,6 +2160,8 @@
           songId: song.id,
           sectionId: slide.sectionId || null,
           sectionName: slide.sectionName || '',
+          sectionType: slide.sectionType || 'verse',
+          isInstrumental: Boolean(slide.isInstrumental),
           lineStart: Number(slide.lineStart) || 0,
           lineCount: Number(slide.lineCount) || (slide.lines ? slide.lines.length : 0),
           text: (slide.lines || []).join('\n'),
@@ -2209,7 +2252,8 @@
       var textEl = document.getElementById('slideEditText');
       var nextSecName = secEl ? secEl.value.trim() : ed.sectionName;
       var nextLines = (textEl ? textEl.value : '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-      if (nextLines.length === 0) {
+      var allowEmptyInstrumental = ed.sectionType === 'interlude' || ed.sectionType === 'intro' || ed.isInstrumental;
+      if (nextLines.length === 0 && !allowEmptyInstrumental) {
         showToast('Enter at least one lyric line');
         return;
       }
@@ -2221,7 +2265,9 @@
           (!ed.sectionId && sec.name && ed.sectionName && sec.name.toLowerCase() === ed.sectionName.toLowerCase());
         if (!isTarget) return sec;
         var finalName = nextSecName || sec.name;
-        var nextRaw = replaceSectionSlideLines(sec.rawText, ed.lineStart || 0, ed.lineCount || 1, nextLines);
+        var nextRaw = nextLines.length === 0 && allowEmptyInstrumental
+          ? ''
+          : replaceSectionSlideLines(sec.rawText, ed.lineStart || 0, ed.lineCount || 1, nextLines);
         return Data.buildSection(sec.id || makeId('sec'), finalName, sec.type || 'verse', nextRaw);
       });
 
@@ -2368,7 +2414,7 @@
 
     return (
       '<div class="proj-content ' + alignCls + ' ' + animCls + '" style="max-width:1160px;margin:0 auto;color:' + escapeHtml(bg.textColor) + ';">' +
-      '<div class="' + shadowCls + '" style="font-family:' + fontFamily + ';font-size:clamp(15px, ' + (stageFontSize / 12.8).toFixed(2) + 'cqw, ' + Math.round(stageFontSize * 1.4) + 'px);' +
+      '<div class="' + shadowCls + '" style="font-family:' + fontFamily + ';font-size:clamp(10px, ' + (stageFontSize / 12.8).toFixed(2) + 'cqw, ' + Math.round(stageFontSize * 1.4) + 'px);' +
       'font-weight:' + stageFontWeight + ';line-height:' + lineHeight + ';' +
       (s.uppercase ? 'text-transform:uppercase;letter-spacing:0.04em;' : '') +
       '">' +
@@ -2417,7 +2463,9 @@
           '<span style="color:var(--text-faint)">#' + (idx + 1) + '</span>' +
           '</div>' +
           '<div class="slide-tile-lines">' +
-          (sl.lines || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('') +
+          (sl.lines && sl.lines.length > 0
+            ? sl.lines.map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join('')
+            : '<div style="color:var(--text-faint);font-style:italic">' + escapeHtml(sl.cueText || 'Instrumental Interlude') + '</div>') +
           '</div>' +
           '</button>'
         );
@@ -2439,7 +2487,7 @@
         return (
           '<button type="button" class="stage-quick-card ' + (isCur ? 'current' : '') + '" data-stage-strip-jump="' + idx + '">' +
           '<div class="stage-quick-meta"><span class="truncate">' + escapeHtml(label) + '</span><span>#' + (idx + 1) + '</span></div>' +
-          '<div class="stage-quick-text">' + escapeHtml((sl.lines || []).join(' ')) + '</div>' +
+          '<div class="stage-quick-text">' + escapeHtml(sl.lines && sl.lines.length > 0 ? sl.lines.join(' ') : (sl.cueText || 'Instrumental Interlude')) + '</div>' +
           '</button>'
         );
       }).join('') +
@@ -2674,6 +2722,7 @@
       timeSignature: '4/4',
       themes: [],
       notes: '',
+      autoChords: true,
       sections: [
         { id: makeId('sec'), name: 'Verse 1', type: 'verse', rawText: '' },
         { id: makeId('sec'), name: 'Chorus', type: 'chorus', rawText: '' },
@@ -2683,7 +2732,7 @@
   }
 
   function openEditSongEditor(song) {
-    state.editingSong = JSON.parse(JSON.stringify(song));
+    state.editingSong = Object.assign({ autoChords: true }, JSON.parse(JSON.stringify(song)));
     render();
   }
 
@@ -2709,6 +2758,8 @@
     }
     var notesEl = document.getElementById('editNotes');
     if (notesEl) draft.notes = notesEl.value;
+    var autoChordsEl = document.getElementById('editAutoChords');
+    if (autoChordsEl) draft.autoChords = Boolean(autoChordsEl.checked);
 
     draft.sections.forEach(function (sec, idx) {
       var nEl = document.querySelector('[data-sec-name="' + idx + '"]');
@@ -2904,6 +2955,11 @@
     on('addSongToSetlistBtn', 'click', function () {
       state.pickerSearch = '';
       state.showSongPickerModal = true;
+      render();
+    });
+    on('addInterludeBtn', 'click', function () {
+      state.liturgyForm = { type: 'interlude', title: 'Interlude', content: '', durationMinutes: 2 };
+      state.showLiturgyModal = true;
       render();
     });
     on('addLiturgyBtn', 'click', function () {
@@ -3231,6 +3287,29 @@
     on('songEditBackdrop', 'click', function (e) {
       if (e.target.id === 'songEditBackdrop') { state.editingSong = null; render(); }
     });
+    on('autoGenerateChordsBtn', 'click', function () {
+      syncDraftFromForm();
+      var draft = state.editingSong;
+      if (!draft) return;
+      var songKey = draft.defaultKey || 'G';
+      draft.sections = (draft.sections || []).map(function (sec, idx) {
+        var nextText = Transposer.autoAddChordsToRawText(sec.rawText || '', songKey, sec.type, idx);
+        return Object.assign({}, sec, { rawText: nextText });
+      });
+      render();
+      showToast('Added Guitar & Piano chords in Key of ' + songKey);
+    });
+    on('addInterludeSectionBtn', 'click', function () {
+      syncDraftFromForm();
+      var interludeNum = state.editingSong.sections.filter(function (s) { return s.type === 'interlude'; }).length + 1;
+      state.editingSong.sections.push({
+        id: makeId('sec'),
+        name: interludeNum > 1 ? 'Interlude ' + interludeNum : 'Interlude',
+        type: 'interlude',
+        rawText: '',
+      });
+      render();
+    });
     on('addSectionBtn', 'click', function () {
       syncDraftFromForm();
       state.editingSong.sections.push({
@@ -3254,8 +3333,12 @@
       syncDraftFromForm();
       var draft = state.editingSong;
       if (!draft || !draft.title.trim()) return;
-      var rebuiltSections = draft.sections.map(function (sec) {
-        return Data.buildSection(sec.id || makeId('sec'), sec.name || 'Section', sec.type || 'verse', sec.rawText || '');
+      var songKey = draft.defaultKey || 'G';
+      var rebuiltSections = draft.sections.map(function (sec, idx) {
+        var processedRaw = draft.autoChords !== false
+          ? Transposer.autoAddChordsToRawText(sec.rawText || '', songKey, sec.type, idx)
+          : Transposer.convertChordLinesToBracketed(sec.rawText || '');
+        return Data.buildSection(sec.id || makeId('sec'), sec.name || 'Section', sec.type || 'verse', processedRaw);
       });
       var songObj = Object.assign({}, draft, {
         title: draft.title.trim(),
@@ -3265,6 +3348,7 @@
         createdAt: draft.createdAt || Date.now(),
         updatedAt: Date.now(),
       });
+      delete songObj.autoChords;
       Storage.saveLocalSong(songObj).then(function (saved) {
         var idx = state.songs.findIndex(function (s) { return s.id === saved.id; });
         if (idx >= 0) state.songs[idx] = saved;
@@ -3457,7 +3541,6 @@
 
     // Presenter Console events
     on('headerPlayScreenBtn', 'click', enterStageDisplay);
-    on('playOnScreenBtn', 'click', enterStageDisplay);
     on('headerEditSlideBtn', 'click', function () {
       openSlideEditor();
     });
@@ -3992,10 +4075,21 @@
      -------------------------------------------------------------------------- */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var reloadedForSw = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController && !reloadedForSw) {
+          reloadedForSw = true;
+          window.location.reload();
+        }
+      });
       navigator.serviceWorker
-        .register('./sw.js')
-        .then(function () {
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then(function (reg) {
           state.offlineReady = true;
+          if (reg && typeof reg.update === 'function') {
+            reg.update().catch(function () {});
+          }
         })
         .catch(function () {});
     });
